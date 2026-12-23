@@ -1,0 +1,30 @@
+# Render blueprint for the Twiggy Genie backend (API + MCP + optional static frontend).
+# Create a Neon/Supabase Postgres first, then set DATABASE_URL below via the dashboard
+# (or replace the sync:false placeholder flow: Render prompts for no-value env vars).
+services:
+  - type: web
+    name: twiggy-genie-api
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        sync: false  # e.g. postgresql+psycopg://user:pass@host/db (Neon/Supabase)
+      - key: JWT_SECRET
+        generateValue: true
+      - key: SIM_STEP_SECONDS
+        value: "15"
+      - key: CONFIRMATION_TTL_SECONDS
+        value: "600"
+      - key: HIGH_VALUE_THRESHOLD
+        value: "2000"
+      - key: MCP_RESOURCE_URL
+        sync: false  # your Render service URL, e.g. https://twiggy-genie-api.onrender.com
+      - key: CORS_ORIGINS
+        sync: false  # your Vercel frontend origin, or * while testing
+      - key: GEMINI_API_KEY
+        sync: false  # optional: enables LLM intent extraction (fallback otherwise)
+      - key: OPENAI_API_KEY
+        sync: false  # optional

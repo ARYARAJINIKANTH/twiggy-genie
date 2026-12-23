@@ -1,0 +1,177 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ShieldCheck } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { api, ApiError, rs, type Order } from '../services/api';
+
+const DIET_OPTIONS = [
+  ['veg', 'Vegetarian'],
+  ['jain', 'Jain'],
+  ['eggetarian', 'Eggetarian'],
+  ['nonveg', 'Non-vegetarian'],
+] as const;
+
+export default function ProfilePage() {
+  const { user, refreshUser } = useAuth();
+  const [name, setName] = useState('');
+  const [address, setAddress] = useState('');
+  const [city, setCity] = useState('');
+  const [diet, setDiet] = useState('veg');
+  const [allergensText, setAllergensText] = useState('');
+  const [budget, setBudget] = useState('500');
+  const [cuisine, setCuisine] = useState('');
+  const [spice, setSpice] = useState('');
+  const [message, setMessage] = useState('');
+  const [orders, setOrders] = useState<Order[]>([]);
+
+  useEffect(() => {
+    if (!user) return;
+    setName(user.name);
+    setAddress(user.address);
+    setCity(user.city);
+    setDiet(user.diet);
+    setAllergensText((user.allergens || []).join(', '));
+    setBudget(String(user.default_budget));
+    setCuisine(user.preferred_cuisine || '');
+    setSpice(user.preferred_spice || '');
+    api.orders().then((r) => setOrders(r.orders.slice(0, 5))).catch(() => undefined);
+  }, [user]);
+
+  if (!user) {
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-20 text-center sm:px-6">
+        <h1 className="font-display text-3xl font-bold">Log in to manage your profile</h1>
+        <Link to="/login" className="mt-5 inline-block rounded-full bg-[#e4572e] px-6 py-3 text-sm font-bold text-white hover:bg-[#c7431f]">
+          Log in
+        </Link>
+      </div>
+    );
+  }
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setMessage('');
+    try {
+      await api.updateMe({
+        name,
+        address,
+        city,
+        diet,
+        allergens: allergensText.split(',').map((s) => s.trim()).filter(Boolean),
+        default_budget: Number(budget) || 500,
+        preferred_cuisine: cuisine,
+        preferred_spice: spice,
+      });
+      await refreshUser();
+      localStorage.setItem('twiggy_city', city);
+      setMessage('Profile saved. Genie and search will use these safety preferences immediately.');
+    } catch (err) {
+      setMessage(err instanceof ApiError ? err.message : 'Could not save your profile.');
+    }
+  };
+
+  const inputCls =
+    'w-full rounded-xl border border-stone-300 bg-white px-3.5 py-3 text-[15px] font-medium outline-none focus:border-[#e4572e]';
+  const labelCls = 'mb-1.5 block text-xs font-extrabold uppercase tracking-wide text-stone-500';
+
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      <h1 className="font-display text-4xl font-bold text-stone-900">Profile &amp; food safety</h1>
+      <p className="mt-1 text-sm font-medium text-stone-500">{user.email}</p>
+
+      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[1.25fr_1fr]">
+        <form onSubmit={save} className="rounded-2xl border border-stone-200 bg-white p-6 sm:p-7">
+          <div className="flex items-start gap-3 rounded-2xl bg-[#f3f8f3] px-4 py-3.5">
+            <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#1e5631]" />
+            <p className="text-[13px] font-medium leading-relaxed text-stone-600">
+              These preferences are enforced by backend code on every search, recommendation, add-to-cart, preview and
+              order placement — Genie cannot talk its way around them, and neither can a restaurant description.
+            </p>
+          </div>
+
+          {message && <p className="mt-4 rounded-xl bg-[#f3ecdf] px-4 py-3 text-sm font-bold text-stone-800">{message}</p>}
+
+          <div className="mt-6 grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className={labelCls} htmlFor="p-name">Name</label>
+              <input id="p-name" value={name} onChange={(e) => setName(e.target.value)} className={inputCls} />
+            </div>
+            <div>
+              <label className={labelCls} htmlFor="p-city">City</label>
+              <input id="p-city" value={city} onChange={(e) => setCity(e.target.value)} className={inputCls} />
+            </div>
+            <div className="sm:col-span-2">
+              <label className={labelCls} htmlFor="p-address">Delivery address</label>
+              <input id="p-address" value={address} onChange={(e) => setAddress(e.target.value)} className={inputCls} placeholder="Flat, street, landmark" />
+            </div>
+            <div>
+              <label className={labelCls} htmlFor="p-diet">Dietary preference</label>
+              <select id="p-diet" value={diet} onChange={(e) => setDiet(e.target.value)} className={inputCls}>
+                {DIET_OPTIONS.map(([v, l]) => (
+                  <option key={v} value={v}>
+                    {l}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className={labelCls} htmlFor="p-budget">Default budget (₹)</label>
+              <input id="p-budget" type="number" min={50} step={50} value={budget} onChange={(e) => setBudget(e.target.value)} className={inputCls} />
+            </div>
+            <div>
+              <label className={labelCls} htmlFor="p-allergens">Allergens to avoid (comma separated)</label>
+              <input id="p-allergens" value={allergensText} onChange={(e) => setAllergensText(e.target.value)} className={inputCls} placeholder="peanut, dairy…" />
+            </div>
+            <div>
+              <label className={labelCls} htmlFor="p-cuisine">Favourite cuisine (optional)</label>
+              <input id="p-cuisine" value={cuisine} onChange={(e) => setCuisine(e.target.value)} className={inputCls} placeholder="South Indian" />
+            </div>
+            <div className="sm:col-span-2">
+              <label className={labelCls} htmlFor="p-spice">Preferred spice (optional)</label>
+              <select id="p-spice" value={spice} onChange={(e) => setSpice(e.target.value)} className={inputCls}>
+                <option value="">No preference</option>
+                <option value="mild">Mild</option>
+                <option value="medium">Medium</option>
+                <option value="spicy">Spicy</option>
+                <option value="extra_spicy">Extra spicy</option>
+              </select>
+            </div>
+          </div>
+
+          <button type="submit" className="mt-6 w-full rounded-full bg-[#e4572e] py-3.5 text-[15px] font-extrabold text-white transition hover:bg-[#c7431f]">
+            Save profile
+          </button>
+        </form>
+
+        <aside className="rounded-2xl border border-stone-200 bg-white p-6">
+          <h2 className="text-lg font-extrabold text-stone-900">Previous orders</h2>
+          {orders.length === 0 ? (
+            <p className="mt-3 text-sm font-medium text-stone-500">
+              No orders yet. Your first order will appear here, and Genie learns your favourite cuisines from it.
+            </p>
+          ) : (
+            <ul className="mt-4 space-y-3">
+              {orders.map((o) => (
+                <li key={o.id} className="rounded-xl bg-[#faf6ef] px-4 py-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="truncate text-sm font-extrabold text-stone-900">{o.restaurant_name}</p>
+                    <span className="shrink-0 text-xs font-bold text-stone-500">{rs(o.total)}</span>
+                  </div>
+                  <p className="mt-0.5 truncate text-xs font-medium text-stone-500">
+                    {o.items.map((i) => `${i.quantity} × ${i.name}`).join(', ')}
+                  </p>
+                  <p className="mt-1 text-[11px] font-bold uppercase tracking-wide text-stone-400">
+                    #{o.id} · {o.status.replace('_', ' ')}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Link to="/orders" className="mt-4 inline-block text-sm font-bold text-[#c7431f] hover:underline">
+            View all orders &amp; tracking
+          </Link>
+        </aside>
+      </div>
+    </div>
+  );
+}

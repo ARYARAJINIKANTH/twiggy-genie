@@ -1,0 +1,22 @@
+# python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.db
+*.sqlite3
+.venv/
+venv/
+
+# node
+node_modules/
+dist/
+.vite/
+
+# env / secrets
+.env
+.env.*
+!.env.example
+
+# os / misc
+.DS_Store
+*.log

@@ -1,0 +1,75 @@
+@import "tailwindcss";
+
+@theme {
+  --color-cream: #faf6ef;
+  --color-parchment: #f3ecdf;
+  --color-brand: #e4572e;
+  --color-brand-dark: #c7431f;
+  --color-forest: #1e5631;
+  --color-forest-deep: #143d23;
+  --color-ink: #23201c;
+  --color-cocoa: #57534e;
+  --font-sans: "Manrope", ui-sans-system, system-ui, sans-serif;
+  --font-display: "Fraunces", Georgia, serif;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--color-cream);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+/* subtle paper-like texture without gradients-as-decoration */
+.texture-dots {
+  background-image: radial-gradient(rgba(35, 32, 28, 0.055) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+.card-shadow {
+  box-shadow: 0 1px 2px rgba(35, 32, 28, 0.05), 0 8px 24px -12px rgba(35, 32, 28, 0.18);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.rise {
+  animation: rise-in 0.35s ease-out both;
+}
+
+@keyframes pulse-dot {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.35);
+    opacity: 0.65;
+  }
+}
+.pulse-dot {
+  animation: pulse-dot 1.6s ease-in-out infinite;
+}

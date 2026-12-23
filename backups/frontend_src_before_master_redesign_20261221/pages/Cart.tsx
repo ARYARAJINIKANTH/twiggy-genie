@@ -1,0 +1,260 @@
+import { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ArrowRight, Clock, Minus, Plus, ShieldCheck, ShoppingCart, Trash2, Wallet } from 'lucide-react';
+import { api, ApiError, rs } from '../services/api';
+import { useAuth } from '../context/AuthContext';
+import { VegMark } from '../components/Cards';
+
+interface Preview {
+  confirmation_id: string;
+  expires_at: string;
+  restaurant_name: string;
+  subtotal: number;
+  delivery_fee: number;
+  tax: number;
+  total: number;
+  eta_minutes: number;
+  min_order: number;
+  min_order_met: boolean;
+  min_order_shortfall: number;
+  requires_additional_confirmation: boolean;
+  budget_status: { budget: number | null; within_budget: boolean | null; over_by: number };
+}
+
+export default function CartPage() {
+  const { user, cart, setCart, refreshCart } = useAuth();
+  const navigate = useNavigate();
+  const [preview, setPreview] = useState<Preview | null>(null);
+  const [additional, setAdditional] = useState(false);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [placedId, setPlacedId] = useState<number | null>(null);
+
+  useEffect(() => {
+    refreshCart();
+  }, [refreshCart]);
+
+  const invalidatePreview = () => setPreview(null);
+
+  const changeQty = async (itemId: number, qty: number) => {
+    setError('');
+    invalidatePreview();
+    try {
+      setCart(await api.updateCartItem(itemId, qty));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not update quantity.');
+    }
+  };
+
+  const removeItem = async (itemId: number) => {
+    setError('');
+    invalidatePreview();
+    try {
+      setCart(await api.removeCartItem(itemId));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not remove that item.');
+    }
+  };
+
+  const clear = async () => {
+    setError('');
+    invalidatePreview();
+    try {
+      setCart(await api.clearCart());
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not clear the cart.');
+    }
+  };
+
+  const doPreview = async () => {
+    setError('');
+    setBusy(true);
+    try {
+      const p = (await api.previewOrder()) as unknown as Preview;
+      setPreview(p);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not preview this order.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const place = async () => {
+    if (!preview) return;
+    setError('');
+    setBusy(true);
+    try {
+      const order = await api.placeOrder(preview.confirmation_id, additional);
+      setPlacedId(order.id);
+      setPreview(null);
+      await refreshCart();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not place the order.');
+      setPreview(null);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!user) {
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-20 text-center sm:px-6">
+        <ShoppingCart className="mx-auto h-10 w-10 text-stone-400" />
+        <h1 className="font-display mt-4 text-3xl font-bold">Log in to see your cart</h1>
+        <p className="mt-2 text-sm font-medium text-stone-500">Every cart belongs to its owner — log in with your account to continue.</p>
+        <Link to="/login" className="mt-5 inline-block rounded-full bg-[#e4572e] px-6 py-3 text-sm font-bold text-white hover:bg-[#c7431f]">
+          Log in
+        </Link>
+      </div>
+    );
+  }
+
+  const items = cart?.items ?? [];
+  const budget = cart?.budget_status;
+  const budgetPct = budget?.budget ? Math.min(100, Math.round((cart!.total / budget.budget) * 100)) : 0;
+
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      <h1 className="font-display text-4xl font-bold text-stone-900">Your cart</h1>
+      <p className="mt-1 text-sm font-medium text-stone-500">
+        {cart?.restaurant_name
+          ? <>From <span className="font-bold text-stone-800">{cart.restaurant_name}</span> · one restaurant per cart, always.</>
+          : 'Your cart is empty for now.'}
+      </p>
+
+      {error && <p className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm font-bold text-red-700">{error}</p>}
+
+      {placedId ? (
+        <div className="mt-8 rounded-3xl border border-emerald-200 bg-emerald-50 px-6 py-10 text-center">
+          <ShieldCheck className="mx-auto h-10 w-10 text-[#1e5631]" />
+          <h2 className="font-display mt-3 text-3xl font-bold text-stone-900">Order #{placedId} placed</h2>
+          <p className="mt-2 text-sm font-semibold text-stone-600">We’ll keep it moving: Placed → Accepted → Preparing → Out for delivery → Delivered.</p>
+          <button onClick={() => navigate('/orders')} className="mt-5 rounded-full bg-[#1e5631] px-6 py-3 text-sm font-bold text-white hover:bg-[#143d23]">
+            Track your order
+          </button>
+        </div>
+      ) : items.length === 0 ? (
+        <div className="mt-8 rounded-3xl border border-dashed border-stone-300 bg-white/70 px-6 py-16 text-center">
+          <ShoppingCart className="mx-auto h-10 w-10 text-stone-400" />
+          <p className="mt-3 text-lg font-extrabold text-stone-800">Nothing here yet</p>
+          <p className="mt-1 text-sm font-medium text-stone-500">Browse a menu, or let Genie find something safe within your budget.</p>
+          <div className="mt-5 flex flex-wrap justify-center gap-3">
+            <Link to="/explore" className="rounded-full bg-[#e4572e] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#c7431f]">Explore restaurants</Link>
+            <Link to="/genie" className="rounded-full border border-stone-300 bg-white px-5 py-2.5 text-sm font-bold text-stone-800 hover:border-[#e4572e]">Ask Genie</Link>
+          </div>
+        </div>
+      ) : (
+        <div className="mt-6 grid items-start gap-6 lg:grid-cols-[1fr_380px]">
+          <section className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
+            <ul className="divide-y divide-stone-100">
+              {items.map((item) => (
+                <li key={item.id} className="flex items-center gap-4 px-5 py-4">
+                  {item.dish && <VegMark dish={item.dish} size={18} />}
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[15px] font-extrabold text-stone-900">{item.name}</p>
+                    <p className="text-xs font-semibold text-stone-500">
+                      {rs(item.unit_price)} each
+                      {item.dish?.allergens?.length ? ` · contains ${item.dish.allergens.join(', ')}` : ''}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button onClick={() => changeQty(item.id, item.quantity - 1)} className="flex h-8 w-8 items-center justify-center rounded-full border border-stone-300 hover:border-[#e4572e]" aria-label="Decrease">
+                      <Minus className="h-4 w-4" />
+                    </button>
+                    <span className="w-7 text-center text-sm font-extrabold">{item.quantity}</span>
+                    <button onClick={() => changeQty(item.id, item.quantity + 1)} className="flex h-8 w-8 items-center justify-center rounded-full border border-stone-300 hover:border-[#e4572e]" aria-label="Increase">
+                      <Plus className="h-4 w-4" />
+                    </button>
+                  </div>
+                  <span className="w-20 text-right text-[15px] font-extrabold text-stone-900">{rs(item.line_total)}</span>
+                  <button onClick={() => removeItem(item.id)} className="text-stone-400 hover:text-red-600" aria-label={`Remove ${item.name}`}>
+                    <Trash2 className="h-4.5 w-4.5" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div className="flex items-center justify-between border-t border-stone-100 bg-[#faf6ef] px-5 py-3">
+              <button onClick={clear} className="text-sm font-bold text-red-600 hover:underline">
+                Clear cart
+              </button>
+              <span className="text-xs font-semibold text-stone-500">Changing items invalidates any earlier preview — by design.</span>
+            </div>
+          </section>
+
+          <aside className="rounded-2xl border border-stone-200 bg-white p-6 lg:sticky lg:top-24">
+            <h2 className="inline-flex items-center gap-2 text-lg font-extrabold text-stone-900">
+              <Wallet className="h-5 w-5 text-[#1e5631]" /> Bill summary
+            </h2>
+            <dl className="mt-4 space-y-2.5 text-sm font-semibold text-stone-600">
+              <div className="flex justify-between"><dt>Subtotal</dt><dd className="text-stone-900">{rs(cart!.subtotal)}</dd></div>
+              <div className="flex justify-between">
+                <dt>Delivery {cart!.subtotal >= 499 ? <span className="text-[#1e5631]">(free over ₹499)</span> : ''}</dt>
+                <dd className="text-stone-900">{rs(cart!.delivery_fee)}</dd>
+              </div>
+              <div className="flex justify-between"><dt>Taxes (5%)</dt><dd className="text-stone-900">{rs(cart!.tax)}</dd></div>
+              <div className="flex justify-between border-t border-stone-200 pt-3 text-base font-extrabold text-stone-900">
+                <dt>Total</dt><dd>{rs(cart!.total)}</dd>
+              </div>
+            </dl>
+
+            {budget?.budget ? (
+              <div className="mt-4">
+                <div className="flex justify-between text-xs font-bold">
+                  <span className="text-stone-500">Default budget {rs(budget.budget)}</span>
+                  <span className={budget.within_budget ? 'text-[#1e5631]' : 'text-red-600'}>
+                    {budget.within_budget ? 'Within budget' : `${rs(budget.over_by)} over`}
+                  </span>
+                </div>
+                <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-stone-200">
+                  <div className={`h-full rounded-full ${budget.within_budget ? 'bg-[#1e5631]' : 'bg-red-500'}`} style={{ width: `${budgetPct}%` }} />
+                </div>
+              </div>
+            ) : null}
+
+            {preview ? (
+              <div className="mt-5 rounded-2xl border border-[#1e5631]/30 bg-[#f3f8f3] p-4">
+                <p className="inline-flex items-center gap-1.5 text-sm font-extrabold text-[#1e5631]">
+                  <ShieldCheck className="h-4 w-4" /> Preview ready
+                </p>
+                <p className="mt-1.5 text-[13px] font-medium leading-relaxed text-stone-600">
+                  Total <span className="font-extrabold text-stone-900">{rs(preview.total)}</span> · about{' '}
+                  <span className="inline-flex items-center gap-1 font-bold"><Clock className="h-3.5 w-3.5" />{preview.eta_minutes} min</span>
+                  {preview.min_order > 0 && !preview.min_order_met && (
+                    <> · note: {rs(preview.min_order_shortfall)} below this kitchen’s usual minimum</>
+                  )}
+                </p>
+                {preview.requires_additional_confirmation && (
+                  <label className="mt-3 flex cursor-pointer items-start gap-2.5 rounded-xl bg-white px-3 py-2.5 text-[13px] font-bold text-stone-800">
+                    <input type="checkbox" checked={additional} onChange={(e) => setAdditional(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#e4572e]" />
+                    This order is over ₹2,000 — I confirm the extra amount explicitly.
+                  </label>
+                )}
+                <button
+                  onClick={place}
+                  disabled={busy || (preview.requires_additional_confirmation && !additional)}
+                  className="mt-4 w-full rounded-full bg-[#1e5631] py-3.5 text-[15px] font-extrabold text-white transition hover:bg-[#143d23] disabled:opacity-50"
+                >
+                  {busy ? 'Placing…' : 'Confirm & place order'}
+                </button>
+                <p className="mt-2 text-center text-[11px] font-semibold text-stone-400">
+                  Single-use confirmation · expires {new Date(preview.expires_at).toLocaleTimeString('en-IN')}
+                </p>
+              </div>
+            ) : (
+              <button
+                onClick={doPreview}
+                disabled={busy}
+                className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#e4572e] py-3.5 text-[15px] font-extrabold text-white transition hover:bg-[#c7431f] disabled:opacity-60"
+              >
+                Preview order <ArrowRight className="h-4 w-4" />
+              </button>
+            )}
+            <p className="mt-3 text-center text-xs font-medium leading-relaxed text-stone-500">
+              We re-check restaurant availability, your diet and allergens at preview <em>and</em> at placement.
+            </p>
+          </aside>
+        </div>
+      )}
+    </div>
+  );
+}
