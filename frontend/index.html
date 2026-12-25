@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -8,6 +8,13 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600;1,700&display=swap" rel="stylesheet" />
+    <script>
+      // Apply the saved theme before first paint (no flash of wrong theme).
+      try {
+        var t = localStorage.getItem('twiggy_theme');
+        if (t === 'dark' || t === 'glass' || t === 'light') document.documentElement.dataset.theme = t;
+      } catch (e) { /* default light theme */ }
+    </script>
   </head>
   <body>
     <div id="root"></div>

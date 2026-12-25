@@ -85,7 +85,7 @@ export default function LabPage() {
           <FlaskConical className="h-8 w-8" />
         </span>
         <h1 className="font-display mt-5 text-4xl font-bold">Genie Lab</h1>
-        <p className="mx-auto mt-3 max-w-xl text-[15px] leading-relaxed text-stone-600">
+        <p className="mx-auto mt-3 max-w-xl text-[15px] leading-relaxed tg-ink2">
           Genie Lab shows the <strong>actual</strong> backend execution behind every Genie turn — tools called,
           arguments, safety checks, latencies and the confirmation lifecycle. Log in to inspect your own sessions.
         </p>
@@ -107,13 +107,13 @@ export default function LabPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <Eyebrow>Observability</Eyebrow>
-          <h1 className="font-display mt-2 inline-flex items-center gap-3 text-5xl font-bold text-stone-900">
+          <h1 className="font-display mt-2 inline-flex items-center gap-3 text-5xl font-bold tg-ink">
             <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#153c32] text-[#ff6b35] shadow-md shadow-[#153c32]/25">
               <FlaskConical className="h-6 w-6" />
             </span>
             Genie <span className="italic text-[#ff6b35]">Lab</span>
           </h1>
-          <p className="mt-1.5 max-w-2xl text-sm font-medium text-stone-500">
+          <p className="mt-1.5 max-w-2xl text-sm font-medium tg-muted">
             Real execution traces for judges and engineers: request → tool calls → trust-engine checks →
             preview/confirmation → order. Nothing here is simulated or fabricated, and no secrets are shown
             (confirmation IDs are masked in traces).
@@ -125,16 +125,16 @@ export default function LabPage() {
       </div>
 
       {/* live demo runner */}
-      <section className="card-shadow mt-6 rounded-[28px] border border-stone-200/80 bg-white p-5 sm:p-6">
-        <h2 className="inline-flex items-center gap-2 text-base font-extrabold text-stone-900">
-          <Play className="h-4.5 w-4.5 text-[#e4572e]" /> Run a live request and watch the trace
+      <section className="card-shadow mt-6 rounded-[28px] border tg-border tg-surface p-5 sm:p-6">
+        <h2 className="inline-flex items-center gap-2 text-base font-extrabold tg-ink">
+          <Play className="h-4.5 w-4.5 text-[var(--brand-dark)]" /> Run a live request and watch the trace
         </h2>
         <div className="mt-3 flex flex-col gap-2.5 sm:flex-row">
           <input
             value={demoText}
             onChange={(e) => setDemoText(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && runDemo()}
-            className="flex-1 rounded-full border border-stone-300 px-4.5 py-3 text-[15px] font-medium shadow-sm outline-none transition focus:border-[#ff6b35] focus:shadow-[0_0_0_4px_rgba(255,107,53,0.15)]"
+            className="flex-1 rounded-full border tg-borders px-4.5 py-3 text-[15px] font-medium shadow-sm outline-none transition focus:border-[#ff6b35] focus:shadow-[0_0_0_4px_rgba(255,107,53,0.15)]"
             placeholder="Type a natural-language food request…"
           />
           <button
@@ -146,13 +146,13 @@ export default function LabPage() {
             {running ? 'Running…' : 'Run via Genie'}
           </button>
         </div>
-        <p className="mt-2.5 text-xs font-medium text-stone-500">
+        <p className="mt-2.5 text-xs font-medium tg-muted">
           This calls the real <span className="font-mono font-bold">POST /api/chat</span> agent in the currently
           selected session. Follow with “yes” in the Genie workspace to see <span className="font-mono font-bold">place_order</span> appear.
         </p>
 
         <div className="mt-4 flex flex-wrap items-center gap-2.5">
-          <label className="text-xs font-extrabold uppercase tracking-wide text-stone-500" htmlFor="lab-session">
+          <label className="text-xs font-extrabold uppercase tracking-wide tg-muted" htmlFor="lab-session">
             Session
           </label>
           <select
@@ -162,7 +162,7 @@ export default function LabPage() {
               const id = Number(e.target.value);
               if (id) loadTraces(id);
             }}
-            className="rounded-full border border-stone-300 bg-white px-3.5 py-2 text-sm font-bold outline-none focus:border-[#e4572e]"
+            className="rounded-full border tg-borders tg-surface px-3.5 py-2 text-sm font-bold outline-none focus:border-[#e4572e]"
           >
             <option value="" disabled>
               {sessions.length ? 'Choose a session…' : 'No sessions yet'}
@@ -178,11 +178,11 @@ export default function LabPage() {
               value={manualId}
               onChange={(e) => setManualId(e.target.value)}
               placeholder="Session ID"
-              className="w-28 rounded-full border border-stone-300 px-3.5 py-2 text-sm font-medium outline-none focus:border-[#e4572e]"
+              className="w-28 rounded-full border tg-borders px-3.5 py-2 text-sm font-medium outline-none focus:border-[#e4572e]"
             />
             <button
               onClick={() => manualId && loadTraces(Number(manualId))}
-              className="rounded-full border border-stone-300 bg-white px-4 py-2 text-sm font-bold text-stone-700 hover:border-[#e4572e]"
+              className="rounded-full border tg-borders tg-surface px-4 py-2 text-sm font-bold tg-ink2 hover:border-[#e4572e]"
             >
               Load
             </button>
@@ -198,13 +198,13 @@ export default function LabPage() {
           { label: 'Preview generated', value: hasPreview ? 'Yes' : 'Not yet' },
           { label: 'Order placed via place_order', value: hasPlace ? 'Yes' : 'Not yet' },
         ].map((c) => (
-          <div key={c.label} className="card-shadow rounded-[24px] border border-stone-200/80 bg-white px-5 py-4">
-            <p className="text-xs font-extrabold uppercase tracking-wide text-stone-400">{c.label}</p>
-            <p className="mt-1 text-2xl font-extrabold text-stone-900">{c.value}</p>
+          <div key={c.label} className="card-shadow rounded-[24px] border tg-border tg-surface px-5 py-4">
+            <p className="text-xs font-extrabold uppercase tracking-wide tg-faint">{c.label}</p>
+            <p className="mt-1 text-2xl font-extrabold tg-ink">{c.value}</p>
           </div>
         ))}
       </section>
-      <p className="mt-2.5 inline-flex items-center gap-1.5 text-xs font-semibold text-stone-500">
+      <p className="mt-2.5 inline-flex items-center gap-1.5 text-xs font-semibold tg-muted">
         <Timer className="h-3.5 w-3.5" /> Sum of tool latencies in view: {totalLatency} ms · Confirmation lifecycle:
         preview → explicit YES → verified place_order (single-use, expiring, cart-bound).
       </p>
@@ -214,33 +214,33 @@ export default function LabPage() {
       {/* turns */}
       <div className="mt-6 space-y-6">
         {loading && (
-          <p className="inline-flex items-center gap-2 text-sm font-bold text-stone-500">
+          <p className="inline-flex items-center gap-2 text-sm font-bold tg-muted">
             <Loader2 className="h-4 w-4 animate-spin" /> Loading traces…
           </p>
         )}
         {!loading && turns.length === 0 && !error && (
-          <div className="rounded-2xl border border-dashed border-stone-300 bg-white/70 px-6 py-14 text-center">
-            <p className="text-base font-extrabold text-stone-800">No traced turns in this session yet</p>
-            <p className="mt-1 text-sm font-medium text-stone-500">Run the demo above or chat with Genie — every tool call will appear here verbatim.</p>
+          <div className="rounded-2xl border border-dashed tg-borders tg-surface70 px-6 py-14 text-center">
+            <p className="text-base font-extrabold tg-ink">No traced turns in this session yet</p>
+            <p className="mt-1 text-sm font-medium tg-muted">Run the demo above or chat with Genie — every tool call will appear here verbatim.</p>
           </div>
         )}
         {turns.map((turn, ti) => (
           <Reveal key={ti} delay={Math.min(ti * 0.06, 0.3)} y={18}>
-          <article className="card-shadow overflow-hidden rounded-[28px] border border-stone-200/80 bg-white">
-            <header className="border-b border-stone-100 bg-[#faf6ef] px-5 py-4">
-              <p className="text-[11px] font-extrabold uppercase tracking-widest text-stone-400">
+          <article className="card-shadow overflow-hidden rounded-[28px] border tg-border tg-surface">
+            <header className="border-b border-stone-100 tg-bgsoft px-5 py-4">
+              <p className="text-[11px] font-extrabold uppercase tracking-widest tg-faint">
                 Turn {ti + 1}
                 {turn.created_at ? ` · ${new Date(turn.created_at).toLocaleString('en-IN')}` : ''}
               </p>
-              <p className="mt-1.5 text-[15px] font-extrabold text-stone-900">“{turn.request}”</p>
-              <p className="mt-1 line-clamp-3 whitespace-pre-wrap text-[13px] font-medium text-stone-500">{turn.reply}</p>
+              <p className="mt-1.5 text-[15px] font-extrabold tg-ink">“{turn.request}”</p>
+              <p className="mt-1 line-clamp-3 whitespace-pre-wrap text-[13px] font-medium tg-muted">{turn.reply}</p>
             </header>
-            <div className="divide-y divide-stone-100">
+            <div className="divide-y divide-[var(--border)]">
               {turn.trace.map((entry, ei) => {
                 const isSafety = entry.tool === 'trust_engine';
                 const ok = entry.status === 'success';
                 return (
-                  <div key={ei} className={`px-5 py-4 ${isSafety ? 'bg-[#f3f8f3]' : ''}`}>
+                  <div key={ei} className={`px-5 py-4 ${isSafety ? 'tg-tint' : ''}`}>
                     <div className="flex flex-wrap items-center gap-2.5">
                       <span
                         className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-mono text-xs font-extrabold ${
@@ -259,7 +259,7 @@ export default function LabPage() {
                           <XCircle className="h-3.5 w-3.5" /> {entry.status}
                         </span>
                       )}
-                      <span className="inline-flex items-center gap-1 text-xs font-bold text-stone-400">
+                      <span className="inline-flex items-center gap-1 text-xs font-bold tg-faint">
                         <Timer className="h-3.5 w-3.5" /> {entry.latency_ms} ms
                       </span>
                       {entry.tool === 'preview_order' && (
@@ -275,13 +275,13 @@ export default function LabPage() {
                     </div>
                     <div className="mt-3 grid gap-3 lg:grid-cols-2">
                       <div>
-                        <p className="text-[11px] font-extrabold uppercase tracking-wide text-stone-400">Arguments</p>
+                        <p className="text-[11px] font-extrabold uppercase tracking-wide tg-faint">Arguments</p>
                         <pre className="thin-scroll mt-1 max-h-36 overflow-auto rounded-xl bg-[#171717] px-3.5 py-2.5 font-mono text-[11.5px] leading-relaxed text-emerald-100">
                           {JSON.stringify(entry.arguments, null, 2)}
                         </pre>
                       </div>
                       <div>
-                        <p className="text-[11px] font-extrabold uppercase tracking-wide text-stone-400">Response (summary)</p>
+                        <p className="text-[11px] font-extrabold uppercase tracking-wide tg-faint">Response (summary)</p>
                         <pre className="thin-scroll mt-1 max-h-36 overflow-auto rounded-xl bg-[#171717] px-3.5 py-2.5 font-mono text-[11.5px] leading-relaxed text-emerald-100">
                           {JSON.stringify(entry.result, null, 2)}
                         </pre>
@@ -290,14 +290,14 @@ export default function LabPage() {
                   </div>
                 );
               })}
-              {turn.trace.length === 0 && <p className="px-5 py-4 text-sm font-medium text-stone-400">No tool calls recorded for this turn.</p>}
+              {turn.trace.length === 0 && <p className="px-5 py-4 text-sm font-medium tg-faint">No tool calls recorded for this turn.</p>}
             </div>
           </article>
           </Reveal>
         ))}
       </div>
 
-      <p className="card-shadow mt-6 rounded-[24px] border border-stone-200/80 bg-white px-5 py-4 text-[13px] font-medium leading-relaxed text-stone-500">
+      <p className="card-shadow mt-6 rounded-[24px] border tg-border tg-surface px-5 py-4 text-[13px] font-medium leading-relaxed tg-muted">
         How to defend this in the walkthrough: the same <span className="font-mono font-bold">search_restaurants · get_menu ·
         add_to_cart · view_cart · preview_order · place_order · track_order · cancel_order</span> functions power the
         REST API, the remote MCP server at <span className="font-mono font-bold">/mcp</span>, and this agent — there is

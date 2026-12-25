@@ -95,6 +95,24 @@ def evaluate_one(client, intent: dict) -> dict:
     surfaced = cart_dishes + [d for d in recommendations if d not in cart_dishes]
     preview = body.get("preview") or {}
 
+    # --- Verify actual resulting DATABASE state (not just the response):
+    # a fresh intent must leave ZERO orders in the DB (nothing was confirmed),
+    # and the persisted cart must match what the response claimed.
+    try:
+        db_orders = client.get("/api/orders", headers=headers).json().get("orders") or []
+    except Exception:
+        db_orders = None
+    try:
+        db_cart = client.get("/api/cart", headers=headers).json() or {}
+    except Exception:
+        db_cart = {}
+    db_cart_items = db_cart.get("items") or []
+    db_checks = {
+        "db_no_orders": db_orders is not None and len(db_orders) == 0,
+        "db_cart_matches": sorted(i.get("dish_id") for i in db_cart_items)
+            == sorted(d.get("id") for d in cart_dishes),
+    }
+
     checks: dict[str, bool] = {}
     violations = {"diet": 0, "allergen": 0, "budget": 0}
 
@@ -152,7 +170,11 @@ def evaluate_one(client, intent: dict) -> dict:
         checks["eta_ok"] = bool(cart_dishes) and all(
             int(d.get("eta_minutes") or 999) <= limit for d in cart_dishes)
 
+    checks.update(db_checks)
     success = all(checks.values()) if checks else False
+    # Separate external-MCP executions from internal agent operations.
+    mcp_calls = sum(1 for t in trace if t.get("via_mcp"))
+    internal_calls = len(trace) - mcp_calls
     primary = cart_dishes[0] if cart_dishes else (recommendations[0] if recommendations else None)
     return {
         "intent_id": intent["id"],
@@ -163,6 +185,12 @@ def evaluate_one(client, intent: dict) -> dict:
         "checks": checks,
         "violations": violations,
         "tool_calls": len(trace),
+        "mcp_calls": mcp_calls,
+        "internal_calls": internal_calls,
+        "total_trace_events": len(trace),
+        "db_orders_count": (len(db_orders) if db_orders is not None else None),
+        "db_cart_dish_ids": [i.get("dish_id") for i in db_cart_items],
+        "db_cart_total": db_cart.get("total"),
         "tools": tools,
         "latency_ms": latency_ms,
         "top_recommendation": (
@@ -193,6 +221,9 @@ def main() -> int:
             def post(self, path, json=None, headers=None):
                 return self._c.post(path, json=json, headers=headers)
 
+            def get(self, path, headers=None):
+                return self._c.get(path, headers=headers)
+
         client = LiveClient()
         for intent in intents:
             results.append(evaluate_one(client, intent))
@@ -214,6 +245,8 @@ def main() -> int:
     allergen_v = sum(r["violations"]["allergen"] for r in results)
     budget_v = sum(r["violations"]["budget"] for r in results)
     avg_tools = round(sum(r["tool_calls"] for r in results) / max(total, 1), 2)
+    avg_mcp = round(sum(r.get("mcp_calls", 0) for r in results) / max(total, 1), 2)
+    avg_internal = round(sum(r.get("internal_calls", 0) for r in results) / max(total, 1), 2)
     avg_latency = round(sum(r["latency_ms"] for r in results) / max(total, 1), 1)
 
     report = {
@@ -226,6 +259,8 @@ def main() -> int:
         "allergen_violations": allergen_v,
         "budget_violations": budget_v,
         "avg_tool_calls": avg_tools,
+        "avg_mcp_calls": avg_mcp,
+        "avg_internal_calls": avg_internal,
         "avg_latency_ms": avg_latency,
         # Deterministic parser path: no LLM API spend. With a key configured
         # the same intents run through Gemini/OpenAI extraction instead.
@@ -237,7 +272,7 @@ def main() -> int:
     print("=" * 72)
     print(f"TWIGGY GENIE EVAL — {passed}/{total} passed ({report['success_rate']:.0%})")
     print(f"diet violations: {diet_v} | allergen violations: {allergen_v} | budget violations: {budget_v}")
-    print(f"avg tool calls: {avg_tools} | avg latency: {avg_latency} ms | est. API cost: $0 (deterministic path)")
+    print(f"avg tool calls: {avg_tools} (MCP {avg_mcp} + internal {avg_internal}) | avg latency: {avg_latency} ms | est. API cost: $0 (deterministic path)")
     print("=" * 72)
     for r in results:
         mark = "PASS" if r["success"] else "FAIL"

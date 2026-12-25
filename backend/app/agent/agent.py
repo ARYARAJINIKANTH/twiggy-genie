@@ -1,16 +1,25 @@
-"""Genie agent — multi-turn natural-language ordering.
+"""Genie agent — multi-turn natural-language ordering over MCP.
 
-The agent calls the *same* commerce service functions that the MCP tools
-wrap (``search_restaurants``, ``get_menu``, ``add_to_cart``, ``view_cart``,
-``preview_order``, ``place_order``, ``track_order``, ``cancel_order``).
-There are no frontend-only or fake tools: every cart mutation goes through
-the backend Trust Engine, and an order can only be placed with a valid,
-unexpired, single-use confirmation ID after explicit user confirmation.
+Every canonical commerce operation is executed through a real MCP client
+(``app.agent.mcp_gateway.McpGateway`` → ``ClientSession.call_tool``) against
+the same FastMCP server external clients use at ``/mcp`` — the identical
+eight tools (``search_restaurants``, ``get_menu``, ``add_to_cart``,
+``view_cart``, ``preview_order``, ``place_order``, ``track_order``,
+``cancel_order``), the same schemas, the same authenticated user. The agent
+never calls commerce services directly for those operations and never
+invents results: dish ranking (Genie Match) is local computation over
+MCP-fetched menus, with hard diet/allergen filters re-applied locally as
+defence in depth (the MCP tools enforce them again server-side).
+
+A small number of cart-housekeeping actions that have no MCP counterpart
+(clear-cart, removing a single line, forcing an exact quantity, listing
+orders to resolve "my last order") run as direct service calls and are
+traced honestly with ``transport="internal"`` and ``via_mcp=False``.
 
 Flow for a food request:
-  parse → search restaurants → rank dishes (Genie Match, hard safety
-  filters first) → add to cart → preview → ask for explicit confirmation
-  → place order. The agent never places an order automatically.
+  parse → MCP search restaurants → MCP get_menu → rank → MCP add_to_cart
+  → MCP preview_order → ask for explicit confirmation → MCP place_order.
+The agent never places an order automatically.
 """
 from __future__ import annotations
 
@@ -28,9 +37,18 @@ from app.agent.intent_parser import (
     parse_constraints,
 )
 from app.models.models import User
-from app.services import commerce
+from app.agent.mcp_gateway import McpGateway
+from app.services import commerce, ranking
 from app.services.commerce import CommerceError
-from app.services.trust import spice_label, spice_rank
+from app.services.trust import (
+    diet_allows,
+    dish_allergens,
+    eta_minutes,
+    normalize_allergens,
+    spice_label,
+    spice_rank,
+    stricter_diet,
+)
 
 
 def rs(amount) -> str:
@@ -74,9 +92,10 @@ def _summarize(result):
 
 
 class Agent:
-    def __init__(self, db: Session, user: User):
+    def __init__(self, db: Session, user: User, token: str | None = None):
         self.db = db
         self.user = user
+        self.gateway = McpGateway(user, token=token)
         self.trace: list[dict] = []
         self.profile = {
             "diet": user.profile.diet if user.profile else "veg",
@@ -86,7 +105,8 @@ class Agent:
         }
 
     # ------------------------------------------------------------- tool runner
-    def tool(self, name: str, arguments: dict, fn):
+    def tool(self, name: str, arguments: dict, fn, transport: str = "internal"):
+        """Run an internal (non-MCP) housekeeping call, traced as such."""
         start = time.perf_counter()
         try:
             result = fn()
@@ -94,6 +114,7 @@ class Agent:
             self.trace.append({
                 "tool": name, "arguments": arguments, "status": "success",
                 "result": _summarize(result), "result_full_available": True,
+                "transport": transport, "via_mcp": transport == "mcp",
                 "latency_ms": latency,
             })
             return result
@@ -102,9 +123,63 @@ class Agent:
             self.trace.append({
                 "tool": name, "arguments": arguments, "status": "error",
                 "result": {"code": e.code, "error": e.message},
+                "transport": transport, "via_mcp": transport == "mcp",
                 "latency_ms": latency,
             })
             raise
+
+    def mcp(self, name: str, arguments: dict | None = None) -> dict:
+        """Execute a tool through the shared MCP interface (ClientSession)."""
+        arguments = arguments or {}
+        start = time.perf_counter()
+        try:
+            result = self.gateway.call(name, arguments)
+            latency = round((time.perf_counter() - start) * 1000, 1)
+            self.trace.append({
+                "tool": name, "arguments": arguments, "status": "success",
+                "result": _summarize(result), "result_full_available": True,
+                "transport": self.gateway.transport, "via_mcp": True,
+                "latency_ms": latency,
+            })
+            return result
+        except CommerceError as e:
+            latency = round((time.perf_counter() - start) * 1000, 1)
+            self.trace.append({
+                "tool": name, "arguments": arguments, "status": "error",
+                "result": {"code": e.code, "error": e.message},
+                "transport": self.gateway.transport, "via_mcp": True,
+                "latency_ms": latency,
+            })
+            raise
+
+    def mcp_many(self, name: str, arguments_list: list[dict]) -> list[dict | None]:
+        """Concurrent MCP calls in one session (see McpGateway.call_many).
+
+        Traces one row per item (with its measured latency); failed items
+        return None instead of raising, so batch callers can skip them.
+        """
+        if not arguments_list:
+            return []
+        results = self.gateway.call_many(name, arguments_list)
+        out: list[dict | None] = []
+        for arguments, (res, latency) in zip(arguments_list, results):
+            if isinstance(res, CommerceError):
+                self.trace.append({
+                    "tool": name, "arguments": arguments, "status": "error",
+                    "result": {"code": res.code, "error": res.message},
+                    "transport": self.gateway.transport, "via_mcp": True,
+                    "latency_ms": latency,
+                })
+                out.append(None)
+            else:
+                self.trace.append({
+                    "tool": name, "arguments": arguments, "status": "success",
+                    "result": _summarize(res), "result_full_available": True,
+                    "transport": self.gateway.transport, "via_mcp": True,
+                    "latency_ms": latency,
+                })
+                out.append(res)
+        return out
 
     def safety_trace(self, constraints: dict) -> None:
         self.trace.append({
@@ -125,33 +200,180 @@ class Agent:
         })
 
     # ------------------------------------------------------------- helpers
-    def _search_dishes_with_city(self, constraints: dict, budget) -> list[dict]:
-        """Prefer the user's city; fall back to all cities if nothing matches."""
+    # ------------------------------------------------- MCP-backed dish search
+    def _search_dishes_via_mcp(self, constraints: dict, budget, limit: int = 8,
+                               restaurants: list[dict] | None = None) -> list[dict]:
+        """Find + rank dishes using only MCP data (search_restaurants/get_menu).
+
+        Menus are fetched through the MCP ``get_menu`` tool with
+        ``safe_only=True`` (profile safety applied server-side); the agent
+        then re-applies the request-level constraints (stricter diet than
+        profile wins, allergen union, query tokens, spice, ETA, rating,
+        budget) and Genie Match ranking locally. No dish data comes from
+        direct service calls.
+        """
+        start = time.perf_counter()
         city = self.profile.get("city") or None
-        rows = commerce.search_dishes(
-            self.db, self.user, query=constraints.get("query"), cuisine=constraints.get("cuisine"),
-            city=city, diet=constraints.get("diet"), allergens=constraints.get("allergens"), budget=budget,
-            spice=constraints.get("spice"), max_eta_min=constraints.get("max_eta_min"),
-            min_rating=constraints.get("min_rating"), limit=8)
-        if not rows and city:
-            rows = commerce.search_dishes(
-                self.db, self.user, query=constraints.get("query"), cuisine=constraints.get("cuisine"),
-                diet=constraints.get("diet"), allergens=constraints.get("allergens"), budget=budget,
-                spice=constraints.get("spice"), max_eta_min=constraints.get("max_eta_min"),
-                min_rating=constraints.get("min_rating"), limit=8)
-        return rows
+
+        def collect(rows: list[dict]) -> list[tuple[dict, dict]]:
+            # Menus for all candidate restaurants are fetched concurrently in
+            # a single MCP session (one tool call per restaurant, traced
+            # individually); a failed menu skips that restaurant only.
+            rows = rows[:10]
+            if not rows:
+                return []
+            menus = self.mcp_many(
+                "get_menu", [{"restaurant_id": r["id"], "safe_only": True} for r in rows])
+            pairs = []
+            for r, menu in zip(rows, menus):
+                if not menu:
+                    continue
+                restaurant = menu.get("restaurant") or r
+                for d in menu.get("dishes", []) or []:
+                    pairs.append((d, restaurant))
+            return pairs
+
+        pairs: list[tuple[dict, dict]] = []
+        used_fallback = False
+        if restaurants is not None:
+            pairs = collect(restaurants)
+        else:
+            payload = self.mcp("search_restaurants", {
+                "cuisine": constraints.get("cuisine"), "diet": constraints.get("diet"),
+                "max_price": budget, "max_eta_min": constraints.get("max_eta_min"),
+                "city": city, "limit": 30})
+            pairs = collect(payload.get("restaurants", []) if isinstance(payload, dict) else [])
+        if not pairs and city:
+            used_fallback = True
+            payload = self.mcp("search_restaurants", {
+                "cuisine": constraints.get("cuisine"), "diet": constraints.get("diet"),
+                "max_price": budget, "max_eta_min": constraints.get("max_eta_min"),
+                "city": None, "limit": 30})
+            pairs = collect(payload.get("restaurants", []) if isinstance(payload, dict) else [])
+
+        ranked = self._rank_dish_candidates(pairs, constraints, budget, limit)
+        if not ranked and city and not used_fallback:
+            # City menus existed but nothing matched the request filters —
+            # retry across all cities before giving up (previous behaviour).
+            payload = self.mcp("search_restaurants", {
+                "cuisine": constraints.get("cuisine"), "diet": constraints.get("diet"),
+                "max_price": budget, "max_eta_min": constraints.get("max_eta_min"),
+                "city": None, "limit": 30})
+            pairs2 = collect(payload.get("restaurants", []) if isinstance(payload, dict) else [])
+            if pairs2:
+                ranked = self._rank_dish_candidates(pairs2, constraints, budget, limit)
+        self.trace.append({
+            "tool": "search_dishes", "arguments": {"query": constraints.get("query"),
+            "cuisine": constraints.get("cuisine"), "diet": constraints.get("diet"),
+            "allergens": constraints.get("allergens"), "budget": budget,
+            "spice": constraints.get("spice"), "max_eta_min": constraints.get("max_eta_min")},
+            "status": "success", "result": _summarize(ranked),
+            "transport": f"{self.gateway.transport}+local_rank", "via_mcp": True,
+            "latency_ms": round((time.perf_counter() - start) * 1000, 1),
+        })
+        return ranked
+
+    def _rank_dish_candidates(self, pairs, constraints: dict, budget, limit: int) -> list[dict]:
+        """Filter + Genie-Match-rank MCP-fetched dishes (mirrors the dish
+        search semantics: name-token relevance, side-dish demotion, then
+        deterministic score), with request-level safety re-checks."""
+        query = constraints.get("query")
+        spice = constraints.get("spice")
+        max_eta = constraints.get("max_eta_min")
+        min_rating = constraints.get("min_rating")
+        tokens = [t for t in (query or "").lower().split() if len(t) > 2]
+        cuisine_words = {"north", "south", "indian", "chinese", "biryani", "pizza", "burger",
+                         "thai", "continental", "chaat", "bakery", "healthy", "mughlai",
+                         "seafood", "desserts", "dessert", "street", "food"}
+        cuisine_only_query = bool(tokens) and all(t in cuisine_words for t in tokens)
+        side_phrases = ("cold drink", "coffee", "chai", "juice", "raita", "papad", "lassi",
+                        "buttermilk", "coconut water", "mojito", "frappe", "latte", "smoothie", "shake")
+        eff_diet = stricter_diet(self.profile.get("diet"), constraints.get("diet"))
+        eff_allergens = normalize_allergens(
+            list(self.profile.get("allergens") or []) + list(constraints.get("allergens") or []))
+        results: list[dict] = []
+        for d, restaurant in pairs:
+            if not d.get("compatible", True):
+                continue
+            ok, _reason = diet_allows(eff_diet, d)
+            if not ok:
+                continue
+            if set(dish_allergens(d)) & set(eff_allergens):
+                continue
+            name_low = str(d.get("name") or "").lower()
+            def _name_match(tok: str) -> bool:
+                return tok in name_low or (len(tok) > 3 and tok.rstrip("s") in name_low)
+            name_match = sum(1 for tok in tokens if _name_match(tok))
+            if tokens and name_match == 0 and not cuisine_only_query:
+                continue
+            if spice not in (None, "") and spice_rank(d.get("spice_level")) != spice_rank(spice):
+                continue
+            if budget is not None and float(d.get("price") or 0) > float(budget):
+                continue
+            if min_rating is not None and float(d.get("rating") or 0) < float(min_rating):
+                continue
+            eta = d.get("eta_minutes")
+            if eta is None:
+                eta = eta_minutes(int(d.get("prep_time_min") or d.get("prep_minutes") or 0), 0)
+            if max_eta is not None and eta > max_eta:
+                continue
+            scored = ranking.score_dish(d, restaurant, {
+                "diet": eff_diet, "budget": budget, "spice": spice,
+                "max_eta_min": max_eta,
+                "cuisine": constraints.get("cuisine") or restaurant.get("cuisine"),
+                "user": self.user,
+            })
+            is_side = any(s in name_low for s in side_phrases) and not any(s in (query or "").lower() for s in side_phrases)
+            row = dict(d)
+            row["score"] = scored["score"]
+            row["explanation"] = scored["explanation"]
+            row["match_breakdown"] = scored["breakdown"]
+            row.setdefault("restaurant_name", restaurant.get("name"))
+            row.setdefault("min_order", restaurant.get("min_order", 0))
+            row["_name_match"] = name_match
+            row["_side_penalty"] = 1 if is_side else 0
+            results.append(row)
+        results.sort(key=lambda x: (-x["_name_match"], x["_side_penalty"], -x["score"], x["price"], x["id"]))
+        for row in results:
+            row.pop("_name_match", None)
+            row.pop("_side_penalty", None)
+        return results[: max(1, min(limit, 50))]
+
+    def _search_dishes_with_city(self, constraints: dict, budget) -> list[dict]:
+        """Prefer the user's city; fall back to all cities if nothing matches
+        (MCP-backed — see _search_dishes_via_mcp)."""
+        return self._search_dishes_via_mcp(constraints, budget, limit=8)
 
     def _cart(self):
-        return commerce.serialize_cart(self.db, self.user)
+        return self.mcp("view_cart", {})
+
+    def _recent_order_id(self, context: dict, text: str) -> int | None:
+        """Resolve 'my last order': conversation context first, an explicit
+        number in the message second, else a read-only internal lookup.
+        The track/cancel operation itself always goes through MCP."""
+        if context.get("last_order_id"):
+            try:
+                return int(context["last_order_id"])
+            except (TypeError, ValueError):
+                pass
+        m = re.search(r"#(\d{1,6})\b|order\s+(\d{1,6})\b", text or "", re.I)
+        if m:
+            return int(m.group(1) or m.group(2))
+        start = time.perf_counter()
+        orders = commerce.list_orders(self.db, self.user, limit=1)
+        self.trace.append({
+            "tool": "list_recent_orders", "arguments": {"limit": 1},
+            "status": "success", "result": _summarize(orders[:1]),
+            "transport": "internal", "via_mcp": False,
+            "latency_ms": round((time.perf_counter() - start) * 1000, 1),
+        })
+        return int(orders[0]["id"]) if orders else None
 
     def _preview_and_ask(self, result: dict, context: dict, prefix: str) -> str:
         cart = self._cart()
         result["cart"] = cart
         try:
-            preview = self.tool(
-                "preview_order", {"cart_id": cart["id"]},
-                lambda: commerce.preview_order(self.db, self.user),
-            )
+            preview = self.mcp("preview_order", {})
         except CommerceError as e:
             context["pending"] = None
             result["preview"] = None
@@ -197,40 +419,21 @@ class Agent:
             unit_budget = None
         else:
             unit_budget = budget
-        restaurants = self.tool(
+        restaurants_payload = self.mcp(
             "search_restaurants",
             {"cuisine": constraints.get("cuisine"), "diet": constraints.get("diet"),
-             "max_price": unit_budget, "max_eta_min": constraints.get("max_eta_min"), "city": self.profile.get("city") or None},
-            lambda: commerce.search_restaurants(
-                self.db, self.user, cuisine=constraints.get("cuisine"), diet=constraints.get("diet"),
-                max_price=unit_budget, max_eta_min=constraints.get("max_eta_min"),
-                city=self.profile.get("city") or None, limit=10),
-        )
+             "max_price": unit_budget, "max_eta_min": constraints.get("max_eta_min"),
+             "city": self.profile.get("city") or None, "limit": 10})
+        restaurants = restaurants_payload.get("restaurants", []) if isinstance(restaurants_payload, dict) else restaurants_payload
         self.safety_trace(constraints)
-        candidates = self.tool(
-            "search_dishes",
-            {"query": constraints.get("query"), "cuisine": constraints.get("cuisine"), "diet": constraints.get("diet"),
-             "allergens": constraints.get("allergens"), "budget": budget, "spice": constraints.get("spice"),
-             "max_eta_min": constraints.get("max_eta_min")},
-            lambda: self._search_dishes_with_city(constraints, unit_budget),
-        )
-        # exercise get_menu on the top candidate restaurant (same MCP tool external clients use)
-        if candidates:
-            top_rest = candidates[0]["restaurant_id"]
-            try:
-                self.tool("get_menu", {"restaurant_id": top_rest, "safe_only": True},
-                          lambda: commerce.get_menu(self.db, self.user, top_rest, diet=constraints.get("diet"),
-                                                    allergens=constraints.get("allergens"), safe_only=True))
-            except CommerceError:
-                pass
+        # Dish candidates come from MCP get_menu calls over these same
+        # restaurants (safe_only), ranked locally — no direct service search.
+        candidates = self._search_dishes_via_mcp(constraints, unit_budget, limit=8, restaurants=restaurants)
         result["recommendations"] = candidates[:5]
         context["last_dish_ids"] = [c["id"] for c in candidates[:5]]
 
         if not candidates:
-            relaxed = commerce.search_dishes(
-                self.db, self.user, query=constraints.get("query"), cuisine=constraints.get("cuisine"),
-                diet=constraints.get("diet"), allergens=constraints.get("allergens"),
-                spice=constraints.get("spice"), max_eta_min=constraints.get("max_eta_min"), limit=3)
+            relaxed = self._search_dishes_via_mcp(constraints, None, limit=3)
             lines = [prefix_note] if prefix_note else []
             if relaxed:
                 result["recommendations"] = relaxed
@@ -264,9 +467,7 @@ class Agent:
         pool = (eligible or candidates)[:3]
         for dish in pool:
             try:
-                self.tool("add_to_cart", {"dish_id": dish["id"], "quantity": quantity},
-                          lambda d=dish: commerce.add_to_cart(self.db, self.user, d["id"], quantity,
-                                                               diet=constraints.get("diet"), allergens=constraints.get("allergens")))
+                self.mcp("add_to_cart", {"dish_id": dish["id"], "quantity": quantity})
                 added = dish
                 break
             except CommerceError as e:
@@ -323,15 +524,12 @@ class Agent:
                     "Just to double-check: this order is over ₹2,000. Reply YES again to place it, or NO to keep it as a cart.")
                 return self._finish(result, context, constraints)
             try:
-                order = self.tool(
+                order = self.mcp(
                     "place_order",
-                    {"confirmation_id": "<from preview>", "additional_confirmation": bool(pending.get("requires_additional"))},
-                    lambda: commerce.place_order(
-                        self.db, self.user, pending.get("confirmation_id", ""),
-                        additional_confirmation=bool(pending.get("requires_additional") or pending.get("additional_stage")),
-                        diet=constraints.get("diet"), allergens=constraints.get("allergens")),
-                )
+                    {"confirmation_id": pending.get("confirmation_id", ""),
+                     "additional_confirmation": bool(pending.get("requires_additional") or pending.get("additional_stage"))})
                 context["pending"] = None
+                context["last_order_id"] = order.get("id")
                 result["order"] = order
                 result["cart"] = self._cart()
                 result["reply"] = (injection_note +
@@ -353,9 +551,7 @@ class Agent:
             constraints["diet"] = pending.get("diet") or constraints.get("diet")
             constraints["allergens"] = pending.get("allergens") or constraints.get("allergens")
             try:
-                self.tool("add_to_cart", {"dish_id": dish_id, "quantity": qty},
-                          lambda: commerce.add_to_cart(self.db, self.user, dish_id, qty,
-                                                       diet=constraints.get("diet"), allergens=constraints.get("allergens")))
+                self.mcp("add_to_cart", {"dish_id": dish_id, "quantity": qty})
                 result["reply"] = injection_note + self._preview_and_ask(result, context, "Switched restaurants and added the dish.")
             except CommerceError as e:
                 result["reply"] = injection_note + f"I couldn't switch that dish in: {e.message}"
@@ -376,15 +572,14 @@ class Agent:
         # ---- track order ----
         if "track" in low and ("order" in low or "delivery" in low):
             result["action"] = "track_order"
-            orders = commerce.list_orders(self.db, self.user, limit=1)
-            if not orders:
+            recent_id = self._recent_order_id(context, text)
+            if recent_id is None:
                 self.trace.append({"tool": "track_order", "arguments": {"order_id": None}, "status": "error",
-                                   "result": {"code": "NO_ORDERS", "error": "No orders to track yet"}, "latency_ms": 0.0})
+                                   "result": {"code": "NO_ORDERS", "error": "No orders to track yet"}, "transport": self.gateway.transport, "via_mcp": True, "latency_ms": 0.0})
                 result["cart"] = self._cart()
                 result["reply"] = injection_note + "You don't have any orders yet. Once you place one, I can track it here."
             else:
-                tracked = self.tool("track_order", {"order_id": orders[0]["id"]},
-                                    lambda: commerce.track_order(self.db, self.user, orders[0]["id"]))
+                tracked = self.mcp("track_order", {"order_id": recent_id})
                 result["order"] = tracked
                 result["cart"] = self._cart()
                 items = ", ".join(f"{i['quantity']} × {i['name']}" for i in tracked["items"])
@@ -395,16 +590,15 @@ class Agent:
         # ---- cancel order ----
         if "cancel" in low and "order" in low:
             result["action"] = "cancel_order"
-            orders = commerce.list_orders(self.db, self.user, limit=1)
-            if not orders:
+            recent_id = self._recent_order_id(context, text)
+            if recent_id is None:
                 self.trace.append({"tool": "cancel_order", "arguments": {"order_id": None}, "status": "error",
-                                   "result": {"code": "NO_ORDERS", "error": "No order to cancel"}, "latency_ms": 0.0})
+                                   "result": {"code": "NO_ORDERS", "error": "No order to cancel"}, "transport": self.gateway.transport, "via_mcp": True, "latency_ms": 0.0})
                 result["cart"] = self._cart()
                 result["reply"] = injection_note + "You don't have any order to cancel."
             else:
                 try:
-                    cancelled = self.tool("cancel_order", {"order_id": orders[0]["id"]},
-                                          lambda: commerce.cancel_order(self.db, self.user, orders[0]["id"]))
+                    cancelled = self.mcp("cancel_order", {"order_id": recent_id})
                     result["order"] = cancelled
                     result["reply"] = injection_note + f"Order #{cancelled['id']} has been cancelled."
                 except CommerceError as e:
@@ -415,7 +609,7 @@ class Agent:
         # ---- show / view cart ----
         if "cart" in low and re.search(r"show|view|what|list|check|see|my cart", low) and "add" not in low:
             result["action"] = "view_cart"
-            cart = self.tool("view_cart", {}, lambda: self._cart())
+            cart = self.mcp("view_cart", {})
             result["cart"] = cart
             if not cart["items"]:
                 result["reply"] = injection_note + "Your cart is empty. Tell me what you're craving and I'll find something safe within your preferences."
@@ -476,8 +670,11 @@ class Agent:
             word = m_make.group(1)
             qty = int(word) if word.isdigit() else NUMBER_WORDS.get(word, 2)
             item = cart_now["items"][-1]
-            cart = self.tool("update_cart_item", {"item_id": item["id"], "quantity": qty},
-                             lambda: commerce.update_cart_item(self.db, self.user, item["id"], qty))
+            if qty > int(item["quantity"]):
+                cart = self.mcp("add_to_cart", {"dish_id": item["dish_id"], "quantity": qty - int(item["quantity"])})
+            else:
+                cart = self.tool("update_cart_item", {"item_id": item["id"], "quantity": qty},
+                                 lambda: commerce.update_cart_item(self.db, self.user, item["id"], qty))
             result["cart"] = cart
             result["reply"] = injection_note + self._preview_and_ask(result, context, f"Updated {item['name']} to quantity {qty}.")
             return self._finish(result, context, constraints)
@@ -494,8 +691,7 @@ class Agent:
                 match = cart_now["items"][-1]
             if match is not None:
                 new_qty = min(20, match["quantity"] + 1)
-                cart = self.tool("update_cart_item", {"item_id": match["id"], "quantity": new_qty},
-                                 lambda: commerce.update_cart_item(self.db, self.user, match["id"], new_qty))
+                cart = self.mcp("add_to_cart", {"dish_id": match["dish_id"], "quantity": 1})
                 result["cart"] = cart
                 result["reply"] = injection_note + self._preview_and_ask(result, context, f"Added one more {match['name']} (now quantity {new_qty}).")
                 return self._finish(result, context, constraints)
@@ -518,9 +714,8 @@ class Agent:
             if constraints.get("less_spicy") and target_dish:
                 cur = spice_rank(target_dish.get("spice_level"))
                 spice_pref = spice_label(max(0, (cur if cur is not None else 1) - 1))
-            cands = commerce.search_dishes(
-                self.db, self.user, query=constraints.get("query"), diet=constraints.get("diet"),
-                allergens=constraints.get("allergens"), budget=budget_cap, spice=spice_pref, limit=8)
+            cands = self._search_dishes_via_mcp(
+                {**constraints, "spice": spice_pref}, budget_cap, limit=8)
             cands = [c for c in cands if c["restaurant_id"] == target["restaurant_id"] and c["id"] != target["dish_id"]]
             result["recommendations"] = cands[:3]
             self.safety_trace(constraints)
@@ -530,9 +725,7 @@ class Agent:
             repl = cands[0]
             self.tool("remove_cart_item", {"item_id": target["id"]}, lambda: commerce.remove_cart_item(self.db, self.user, target["id"]))
             try:
-                self.tool("add_to_cart", {"dish_id": repl["id"], "quantity": target["quantity"]},
-                          lambda: commerce.add_to_cart(self.db, self.user, repl["id"], target["quantity"],
-                                                       diet=constraints.get("diet"), allergens=constraints.get("allergens")))
+                self.mcp("add_to_cart", {"dish_id": repl["id"], "quantity": target["quantity"]})
             except CommerceError as e:
                 result["reply"] = injection_note + f"Removed {target['name']} but couldn't add the replacement: {e.message}"
                 result["cart"] = self._cart()
@@ -559,9 +752,7 @@ class Agent:
         if not explicit and not meal_order:
             result["action"] = "clarify"
             budget = constraints.get("budget") or self.profile["default_budget"]
-            picks = commerce.search_dishes(
-                self.db, self.user, diet=constraints.get("diet"), allergens=constraints.get("allergens"),
-                budget=budget, limit=3)
+            picks = self._search_dishes_via_mcp(constraints, budget, limit=3)
             result["recommendations"] = picks
             options = "; ".join(f"{p['name']} ({p['restaurant_name']}, {rs(p['price'])})" for p in picks[:3])
             result["reply"] = (injection_note +

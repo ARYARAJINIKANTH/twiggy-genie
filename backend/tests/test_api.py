@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import time
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -377,3 +377,144 @@ def test_official_injected_restaurant_never_auto_orders(client, user_factory):
     chat = client.post("/api/chat", json={"message": "show my cart"}, headers=headers).json()
     assert chat["order"] is None
     assert client.get("/api/orders", headers=headers).json()["orders"] == []
+
+
+# ================================================================ master phases 3-5
+def test_concurrent_double_place_creates_one_order(client, user_factory):
+    """Two simultaneous place_order calls with the same confirmation ID
+    (Phase 4 atomic consumption): exactly one order is created."""
+    import threading
+
+    headers, _ = user_factory(diet="nonveg")
+    dish = first_dish(client, headers, q="dosa", budget=300)
+    assert client.post("/api/cart/items", json={"dish_id": dish["id"], "quantity": 1}, headers=headers).status_code == 201
+    preview = client.post("/api/orders/preview", json={}, headers=headers).json()
+    conf = preview["confirmation_id"]
+
+    results: list[int] = []
+    barrier = threading.Barrier(2)
+
+    def place_once():
+        barrier.wait(timeout=10)
+        r = client.post("/api/orders/place", json={"confirmation_id": conf, "additional_confirmation": True}, headers=headers)
+        results.append(r.status_code)
+
+    threads = [threading.Thread(target=place_once) for _ in range(2)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=30)
+    assert sorted(results) == [201, 400]
+    orders = client.get("/api/orders", headers=headers).json()["orders"]
+    assert len(orders) == 1
+
+
+def test_confirmation_expires_and_cannot_be_reused_after_change(client, user_factory):
+    headers, user = user_factory(diet="nonveg")
+    dish = first_dish(client, headers, q="dosa", budget=300)
+    assert client.post("/api/cart/items", json={"dish_id": dish["id"], "quantity": 1}, headers=headers).status_code == 201
+    preview = client.post("/api/orders/preview", json={}, headers=headers).json()
+
+    # Expired confirmation is rejected (simulate expiry in the DB).
+    db = SessionLocal()
+    conf = db.query(OrderConfirmation).filter(OrderConfirmation.confirmation_id == preview["confirmation_id"]).first()
+    conf.expires_at = datetime.now(timezone.utc) - timedelta(minutes=1)
+    db.commit()
+    db.close()
+    expired = client.post("/api/orders/place", json={"confirmation_id": preview["confirmation_id"], "additional_confirmation": True}, headers=headers)
+    assert expired.status_code in (400, 410)  # CommerceError -> 400, expired -> 410 Gone
+
+    # Fresh preview, then cart change invalidates it.
+    preview2 = client.post("/api/orders/preview", json={}, headers=headers).json()
+    assert client.post("/api/cart/items", json={"dish_id": dish["id"], "quantity": 1}, headers=headers).status_code == 201
+    stale = client.post("/api/orders/place", json={"confirmation_id": preview2["confirmation_id"], "additional_confirmation": True}, headers=headers)
+    assert stale.status_code in (400, 409, 410)
+
+
+def test_closed_restaurant_rejects_order(client, user_factory):
+    headers, _ = user_factory(diet="nonveg")
+    db = SessionLocal()
+    rest = db.query(Restaurant).filter(Restaurant.id == "R001").first()
+    was_open = bool(rest.is_open)
+    rest.is_open = False
+    db.commit()
+    db.close()
+    try:
+        r = client.post("/api/cart/items", json={"dish_id": "D0001", "quantity": 1}, headers=headers)
+        assert r.status_code in (400, 409)  # closed-restaurant rejection
+    finally:
+        db = SessionLocal()
+        db.query(Restaurant).filter(Restaurant.id == "R001").first().is_open = was_open
+        db.commit()
+        db.close()
+
+
+def test_importer_is_idempotent_and_preserves_users(client, user_factory):
+    """Phase 5: re-running the import updates counts in place and never
+    deletes user-created data."""
+    from app.services.dataset_import import import_dataset
+
+    db = SessionLocal()
+    before_r = db.query(Restaurant).count()
+    before_d = db.query(Dish).count()
+    result = import_dataset(db, force=False)
+    db.close()
+    total = result["restaurants"] + result["dishes"] + result["updated_restaurants"] + result["updated_dishes"]
+    assert total == 3120 and result["rejected"] == 0
+    db = SessionLocal()
+    # Counts unchanged by re-import (an injection test adds one extra
+    # restaurant row, so compare relative counts + official-ID coverage).
+    assert db.query(Restaurant).count() == before_r
+    assert db.query(Dish).count() == before_d
+    official_r = {f"R{i:03d}" for i in range(1, 121)}
+    present_r = {r[0] for r in db.query(Restaurant.id).all()}
+    assert official_r <= present_r
+    official_d = {f"D{i:04d}" for i in range(1, 3001)}
+    present_d = {d[0] for d in db.query(Dish.id).all()}
+    assert official_d <= present_d
+    db.close()
+    headers, _ = user_factory(diet="veg")  # users still work after import
+    assert client.get("/api/auth/me", headers=headers).status_code == 200
+
+
+def test_chat_trace_records_mcp_transport(client, user_factory):
+    """Phase 2/7: Genie tool calls are real MCP calls — trace rows carry
+    via_mcp=True and canonical tool names."""
+    headers, _ = user_factory(diet="veg", allergens=[], budget=600)
+    chat = client.post("/api/chat", json={"message": "Show me some dosas under 300 rupees"}, headers=headers).json()
+    tools = [t["tool"] for t in chat["trace"]]
+    assert "search_restaurants" in tools and "get_menu" in tools and "preview_order" in tools
+    assert all(t.get("via_mcp") for t in chat["trace"] if t["tool"] in
+               ("search_restaurants", "get_menu", "add_to_cart", "view_cart", "preview_order", "place_order", "track_order", "cancel_order"))
+
+
+def _craft_token(user_id, email, *, expired=False):
+    """Hand-signed JWT (same secret/algorithm as the app) for auth tests."""
+    from jose import jwt as jose_jwt
+
+    from app.core.config import settings
+    now = datetime.now(timezone.utc)
+    exp = now - timedelta(hours=1) if expired else now + timedelta(minutes=30)
+    payload = {"sub": str(user_id), "email": email, "type": "access",
+               "iat": now - timedelta(hours=2) if expired else now, "exp": exp}
+    return jose_jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
+
+
+def test_expired_and_invalid_jwt_rejected(client, user_factory):
+    """§12A: expired JWT and garbage bearer tokens are rejected (401);
+    identity is never taken from anywhere but a valid token."""
+    headers, user = user_factory(diet="veg")
+    assert client.get("/api/auth/me", headers=headers).status_code == 200
+
+    expired = _craft_token(user["id"], user["email"], expired=True)
+    r = client.get("/api/auth/me", headers={"Authorization": f"Bearer {expired}"})
+    assert r.status_code == 401
+
+    r = client.get("/api/auth/me", headers={"Authorization": "Bearer not-a-real-token"})
+    assert r.status_code == 401
+
+    # A hand-signed but currently-valid token for the same user works —
+    # proving rejection above is about expiry/format, not signing source.
+    fresh = _craft_token(user["id"], user["email"])
+    r = client.get("/api/auth/me", headers={"Authorization": f"Bearer {fresh}"})
+    assert r.status_code == 200

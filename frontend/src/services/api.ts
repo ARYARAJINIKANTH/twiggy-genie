@@ -122,6 +122,9 @@ export interface ToolTraceEntry {
   status: string;
   result: Record<string, unknown>;
   latency_ms: number;
+  /** How the call executed: "memory"/"http" = real MCP ClientSession, "internal" = in-process housekeeping. */
+  transport?: string;
+  via_mcp?: boolean;
 }
 
 export interface ChatResponse {
@@ -140,10 +143,14 @@ export interface ChatResponse {
 const BASE = (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_API_URL ?? '';
 
 const TOKEN_KEY = 'twiggy_token';
-export const getToken = () => localStorage.getItem(TOKEN_KEY);
-export const setToken = (t: string | null) => {
-  if (t) localStorage.setItem(TOKEN_KEY, t);
-  else localStorage.removeItem(TOKEN_KEY);
+/** Remember-me: persistent (localStorage) vs session-only (sessionStorage). */
+export const getToken = () => localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY);
+export const setToken = (t: string | null, remember = true) => {
+  localStorage.removeItem(TOKEN_KEY);
+  sessionStorage.removeItem(TOKEN_KEY);
+  if (!t) return;
+  if (remember) localStorage.setItem(TOKEN_KEY, t);
+  else sessionStorage.setItem(TOKEN_KEY, t);
 };
 
 export class ApiError extends Error {

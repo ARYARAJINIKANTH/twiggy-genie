@@ -22,6 +22,10 @@ services:
         value: "2000"
       - key: MCP_RESOURCE_URL
         sync: false  # your Render service URL, e.g. https://twiggy-genie-api.onrender.com
+      - key: AGENT_MCP_TRANSPORT
+        value: "memory"  # in-process MCP client session; set "http" to call /mcp over Streamable HTTP
+      - key: AGENT_MCP_URL
+        sync: false  # only for AGENT_MCP_TRANSPORT=http, e.g. https://twiggy-genie-api.onrender.com/mcp
       - key: CORS_ORIGINS
         sync: false  # your Vercel frontend origin, or * while testing
       - key: GEMINI_API_KEY

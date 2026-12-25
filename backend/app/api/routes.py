@@ -264,7 +264,8 @@ def cancel(order_id: int, user: User = Depends(get_current_user), db: Session = 
 
 # ---------------------------------------------------------------- chat / Genie Lab
 @router.post("/chat")
-def chat(body: ChatRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def chat(body: ChatRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db),
+         authorization: str | None = Header(default=None)):
     session = None
     if body.session_id:
         session = db.query(ConversationSession).filter(
@@ -281,7 +282,10 @@ def chat(body: ChatRequest, user: User = Depends(get_current_user), db: Session 
     db.add(ConversationMessage(session_id=session.id, role="user", content=body.message))
     db.commit()
 
-    agent = Agent(db, user)
+    # The caller's own JWT is propagated to the agent so its MCP tool calls
+    # execute as this user (verified again by the MCP layer itself).
+    token = authorization.split(" ", 1)[1].strip() if authorization and authorization.lower().startswith("bearer ") else None
+    agent = Agent(db, user, token=token)
     result = agent.handle(body.message, context)
     new_context = result.get("context") or context
     session.context = new_context

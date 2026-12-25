@@ -79,6 +79,28 @@ async def _run_flow(base: str):
         rejected = True
     assert rejected, "MCP without bearer token must be rejected"
 
+    # expired and garbage bearer tokens must also be rejected (§5/§12A)
+    from datetime import datetime, timedelta, timezone
+
+    from jose import jwt as jose_jwt
+
+    expired_payload = {"sub": "1", "email": "x@example.com", "type": "access",
+                       "iat": datetime.now(timezone.utc) - timedelta(hours=2),
+                       "exp": datetime.now(timezone.utc) - timedelta(hours=1)}
+    expired_token = jose_jwt.encode(expired_payload, "test-secret", algorithm="HS256")
+    for bad_token in (expired_token, "not-a-real-token"):
+        bad_rejected = False
+        bad_client = httpx.AsyncClient(
+            base_url=base, headers={"Authorization": f"Bearer {bad_token}"}, timeout=30)
+        try:
+            async with streamable_http_client(base + "/mcp", http_client=bad_client) as (read, write, _):
+                async with ClientSession(read, write) as s:
+                    await s.initialize()
+                    await s.list_tools()
+        except Exception:
+            bad_rejected = True
+        assert bad_rejected, f"MCP must reject invalid/expired bearer ({bad_token[:12]}...)"
+
     http_client = httpx.AsyncClient(
         base_url=base, headers={"Authorization": f"Bearer {token}"}, timeout=30)
     async with streamable_http_client(base + "/mcp", http_client=http_client) as (read, write, _):

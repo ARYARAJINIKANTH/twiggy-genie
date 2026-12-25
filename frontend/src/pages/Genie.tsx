@@ -12,6 +12,7 @@ import {
   Sparkles,
   User,
   Wrench,
+  Zap,
 } from 'lucide-react';
 import { api, ApiError, rs, type Cart, type ChatResponse, type Dish, type ToolTraceEntry } from '../services/api';
 import { motion } from 'framer-motion';
@@ -128,14 +129,14 @@ export default function GeniePage() {
           <Sparkles className="h-8 w-8" />
         </span>
         <h1 className="font-display mt-5 text-4xl font-bold">Ask Genie</h1>
-        <p className="mx-auto mt-3 max-w-xl text-[15px] leading-relaxed text-stone-600">
+        <p className="mx-auto mt-3 max-w-xl text-[15px] leading-relaxed tg-ink2">
           Genie orders against <strong>your</strong> account — your diet, allergens, budget and cart. Log in (or create a
           free account) and it will remember your safety profile on every request.
         </p>
         <Link to="/login" className="mt-6 inline-block rounded-full bg-[#ff6b35] px-7 py-3.5 text-[15px] font-extrabold text-white shadow-lg shadow-[#ff6b35]/30 transition hover:bg-[#e4572e]">
           Log in to use Genie
         </Link>
-        <p className="mt-4 text-xs font-semibold text-stone-400">Example once you’re in: “Order something spicy under ₹300, no peanuts, I’m vegetarian.”</p>
+        <p className="mt-4 text-xs font-semibold tg-faint">Example once you’re in: “Order something spicy under ₹300, no peanuts, I’m vegetarian.”</p>
       </div>
     );
   }
@@ -144,20 +145,20 @@ export default function GeniePage() {
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display inline-flex items-center gap-2.5 text-4xl font-bold text-stone-900">
+          <h1 className="font-display inline-flex items-center gap-2.5 text-4xl font-bold tg-ink">
             <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#153c32] text-[#ff6b35] shadow-md shadow-[#153c32]/25">
               <Sparkles className="h-5 w-5" />
             </span>
             Ask Genie
           </h1>
-          <p className="mt-1.5 text-sm font-medium text-stone-500">
-            Signed in as <span className="font-bold text-stone-800">{user.name}</span> ·{' '}
-            <span className="font-bold capitalize text-[#1e5631]">{user.diet}</span>
+          <p className="mt-1.5 text-sm font-medium tg-muted">
+            Signed in as <span className="font-bold tg-ink">{user.name}</span> ·{' '}
+            <span className="font-bold capitalize tg-forestac">{user.diet}</span>
             {user.allergens.length ? ` · avoiding ${user.allergens.join(', ')}` : ''} · budget {rs(user.default_budget)}
           </p>
         </div>
-        <Link to="/lab" className="inline-flex items-center gap-1.5 rounded-full border border-stone-300 bg-white px-4 py-2.5 text-sm font-bold text-stone-800 hover:border-[#e4572e]">
-          <Wrench className="h-4 w-4 text-[#e4572e]" /> See the tool trace in Genie Lab
+        <Link to="/lab" className="inline-flex items-center gap-1.5 rounded-full border tg-borders tg-surface px-4 py-2.5 text-sm font-bold tg-ink hover:border-[#e4572e]">
+          <Wrench className="h-4 w-4 text-[var(--brand-dark)]" /> See the tool trace in Genie Lab
         </Link>
       </div>
 
@@ -166,11 +167,11 @@ export default function GeniePage() {
       <div className="mt-5 grid items-start gap-5 lg:grid-cols-[1.05fr_1fr]">
         {/* ---------------- left: recommendations + cart ---------------- */}
         <section className="space-y-5 lg:sticky lg:top-28">
-          <div className="card-shadow rounded-[28px] border border-stone-200/80 bg-white p-5">
-            <h2 className="inline-flex items-center gap-2 text-base font-extrabold text-stone-900">
-              <Sparkles className="h-4.5 w-4.5 text-[#e4572e]" /> Genie’s picks
+          <div className="card-shadow rounded-[28px] border tg-border tg-surface p-5">
+            <h2 className="inline-flex items-center gap-2 text-base font-extrabold tg-ink">
+              <Sparkles className="h-4.5 w-4.5 text-[var(--brand-dark)]" /> Genie’s picks
             </h2>
-            <p className="mt-1 text-xs font-medium text-stone-500">
+            <p className="mt-1 text-xs font-medium tg-muted">
               Ranked by Genie Match after hard safety filters — unsafe dishes never appear here.
             </p>
             {recommendations.length ? (
@@ -180,24 +181,24 @@ export default function GeniePage() {
                 ))}
               </div>
             ) : (
-              <p className="mt-3 rounded-xl bg-[#faf6ef] px-4 py-5 text-sm font-semibold text-stone-500">
+              <p className="mt-3 rounded-xl tg-bgsoft px-4 py-5 text-sm font-semibold tg-muted">
                 Ask for something on the right — for example “Jain lunch under ₹400” — and safe picks with prices,
                 ETAs and reasons will appear here.
               </p>
             )}
           </div>
 
-          <div className="card-shadow rounded-[28px] border border-stone-200/80 bg-white p-5">
+          <div className="card-shadow rounded-[28px] border tg-border tg-surface p-5">
             <div className="flex items-center justify-between">
-              <h2 className="inline-flex items-center gap-2 text-base font-extrabold text-stone-900">
-                <ShoppingCart className="h-4.5 w-4.5 text-[#1e5631]" /> Your cart
+              <h2 className="inline-flex items-center gap-2 text-base font-extrabold tg-ink">
+                <ShoppingCart className="h-4.5 w-4.5 tg-forestac" /> Your cart
               </h2>
-              <Link to="/cart" className="text-xs font-bold text-[#c7431f] hover:underline">Open cart page</Link>
+              <Link to="/cart" className="text-xs font-bold tg-brandink hover:underline">Open cart page</Link>
             </div>
             {cart && cart.items.length ? (
               <>
-                <p className="mt-1 text-xs font-bold text-stone-500">{cart.restaurant_name}</p>
-                <ul className="mt-3 space-y-1.5 text-sm font-semibold text-stone-700">
+                <p className="mt-1 text-xs font-bold tg-muted">{cart.restaurant_name}</p>
+                <ul className="mt-3 space-y-1.5 text-sm font-semibold tg-ink2">
                   {cart.items.map((i) => (
                     <li key={i.id} className="flex justify-between gap-3">
                       <span className="truncate">{i.quantity} × {i.name}</span>
@@ -205,12 +206,12 @@ export default function GeniePage() {
                     </li>
                   ))}
                 </ul>
-                <div className="mt-3 flex justify-between border-t border-stone-100 pt-3 text-sm font-extrabold text-stone-900">
+                <div className="mt-3 flex justify-between border-t border-stone-100 pt-3 text-sm font-extrabold tg-ink">
                   <span>Total (incl. delivery &amp; tax)</span>
                   <span>{rs(cart.total)}</span>
                 </div>
                 {cart.budget_status?.budget ? (
-                  <p className={`mt-1 text-xs font-bold ${cart.budget_status.within_budget ? 'text-[#1e5631]' : 'text-red-600'}`}>
+                  <p className={`mt-1 text-xs font-bold ${cart.budget_status.within_budget ? 'tg-forestac' : 'text-red-600'}`}>
                     {cart.budget_status.within_budget
                       ? `Within your ${rs(cart.budget_status.budget)} default budget`
                       : `${rs(cart.budget_status.over_by)} over your ${rs(cart.budget_status.budget)} default budget — check before confirming`}
@@ -218,16 +219,16 @@ export default function GeniePage() {
                 ) : null}
               </>
             ) : (
-              <p className="mt-2 text-sm font-medium text-stone-500">Cart is empty. Genie’s picks you add (or Genie itself) will land here.</p>
+              <p className="mt-2 text-sm font-medium tg-muted">Cart is empty. Genie’s picks you add (or Genie itself) will land here.</p>
             )}
           </div>
 
           {constraints && (
-            <div className="rounded-[24px] border border-stone-200/80 bg-[#f4ebdd]/80 p-4">
-              <p className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-stone-600">
-                <ShieldCheck className="h-4 w-4 text-[#1e5631]" /> Constraints Genie is applying
+            <div className="rounded-[24px] border tg-border tg-bgsoft80 p-4">
+              <p className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide tg-ink2">
+                <ShieldCheck className="h-4 w-4 tg-forestac" /> Constraints Genie is applying
               </p>
-              <p className="mt-2 text-[13px] font-semibold leading-relaxed text-stone-700">
+              <p className="mt-2 text-[13px] font-semibold leading-relaxed tg-ink2">
                 Diet: <span className="capitalize">{String(constraints.diet ?? '—')}</span>
                 {Array.isArray(constraints.allergens) && (constraints.allergens as string[]).length
                   ? ` · avoiding ${(constraints.allergens as string[]).join(', ')}`
@@ -242,7 +243,7 @@ export default function GeniePage() {
         </section>
 
         {/* ---------------- right: conversation ---------------- */}
-        <section className="card-shadow-lg flex min-h-[560px] flex-col overflow-hidden rounded-[28px] border border-stone-200/80 bg-white lg:h-[calc(100vh-180px)] lg:min-h-0">
+        <section className="card-shadow-lg flex min-h-[560px] flex-col overflow-hidden rounded-[28px] border tg-border tg-surface lg:h-[calc(100vh-180px)] lg:min-h-0">
           <div className="texture-dots-light flex items-center gap-3 bg-[#153c32] px-5 py-4 text-white">
             <span className="float-soft flex h-10 w-10 items-center justify-center rounded-2xl bg-[#ff6b35] text-white shadow-lg">
               <Bot className="h-5 w-5" />
@@ -260,7 +261,7 @@ export default function GeniePage() {
             )}
           </div>
 
-          <div ref={scrollRef} className="texture-dots thin-scroll flex-1 space-y-4 overflow-y-auto bg-[#fff9f0] px-4 py-5 sm:px-5">
+          <div ref={scrollRef} className="texture-dots thin-scroll flex-1 space-y-4 overflow-y-auto tg-bg px-4 py-5 sm:px-5">
             {messages.map((m, i) => (
               <motion.div
                 key={i}
@@ -271,7 +272,7 @@ export default function GeniePage() {
               >
                 <span
                   className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
-                    m.role === 'user' ? 'bg-[#ff6b35] text-white' : m.role === 'system' ? 'bg-stone-300 text-stone-700' : 'bg-[#153c32] text-white'
+                    m.role === 'user' ? 'bg-[#ff6b35] text-white' : m.role === 'system' ? 'tg-track tg-ink2' : 'bg-[#153c32] text-white'
                   }`}
                 >
                   {m.role === 'user' ? <User className="h-4 w-4" /> : <Bot className="h-4 w-4" />}
@@ -281,14 +282,14 @@ export default function GeniePage() {
                     m.role === 'user'
                       ? 'rounded-tr-md bg-[#153c32] text-white shadow-md shadow-[#153c32]/20'
                       : m.role === 'system'
-                        ? 'rounded-tl-md border border-stone-200 bg-white text-stone-600'
-                        : 'rounded-tl-md border border-stone-200 bg-white text-stone-800'
+                        ? 'rounded-tl-md border tg-border tg-surface tg-ink2'
+                        : 'rounded-tl-md border tg-border tg-surface tg-ink'
                   }`}
                 >
                   {m.text}
                   {m.orderId && (
                     <span className="mt-2 block">
-                      <Link to="/orders" className="font-bold text-[#c7431f] hover:underline">Track order #{m.orderId}</Link>
+                      <Link to="/orders" className="font-bold tg-brandink hover:underline">Track order #{m.orderId}</Link>
                     </span>
                   )}
                   {m.trace && m.trace.length > 0 && (
@@ -301,6 +302,11 @@ export default function GeniePage() {
                           }`}
                         >
                           <Wrench className="h-3 w-3" /> {t.tool}
+                          {t.via_mcp && (
+                            <span className="inline-flex items-center gap-0.5 text-[9px] font-extrabold uppercase tracking-wide opacity-80">
+                              <Zap className="h-2.5 w-2.5" /> MCP
+                            </span>
+                          )}
                         </span>
                       ))}
                     </span>
@@ -309,7 +315,7 @@ export default function GeniePage() {
               </motion.div>
             ))}
             {busy && (
-              <div className="flex items-center gap-2.5 text-sm font-semibold text-stone-500">
+              <div className="flex items-center gap-2.5 text-sm font-semibold tg-muted">
                 <TypingDots /> Genie is checking safe options…
               </div>
             )}
@@ -328,7 +334,7 @@ export default function GeniePage() {
               <button
                 onClick={() => send('no')}
                 disabled={busy}
-                className="rounded-full border border-stone-300 bg-white px-4 py-2 text-sm font-bold text-stone-700 hover:border-red-400"
+                className="rounded-full border tg-borders tg-surface px-4 py-2 text-sm font-bold tg-ink2 hover:border-red-400"
               >
                 Not yet
               </button>
@@ -342,7 +348,7 @@ export default function GeniePage() {
                   key={p}
                   onClick={() => send(p)}
                   disabled={busy}
-                  className="shrink-0 rounded-full border border-stone-300 bg-white px-3.5 py-1.5 text-xs font-bold text-stone-700 shadow-sm transition hover:border-[#ff6b35] hover:text-[#e4572e] active:scale-95 disabled:opacity-50"
+                  className="shrink-0 rounded-full border tg-borders tg-surface px-3.5 py-1.5 text-xs font-bold tg-ink2 shadow-sm transition hover:border-[#ff6b35] hover:text-[var(--brand-dark)] active:scale-95 disabled:opacity-50"
                 >
                   {p}
                 </button>
@@ -361,7 +367,7 @@ export default function GeniePage() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder={pending ? 'Reply YES to confirm, or ask for a change…' : 'Tell Genie what you’re craving…'}
-              className="flex-1 rounded-full border border-stone-300 bg-white px-4.5 py-3 text-[15px] font-medium shadow-sm outline-none transition focus:border-[#ff6b35] focus:shadow-[0_0_0_4px_rgba(255,107,53,0.15)]"
+              className="flex-1 rounded-full border tg-borders tg-surface px-4.5 py-3 text-[15px] font-medium shadow-sm outline-none transition focus:border-[#ff6b35] focus:shadow-[0_0_0_4px_rgba(255,107,53,0.15)]"
               maxLength={2000}
             />
             <motion.button
@@ -377,18 +383,21 @@ export default function GeniePage() {
 
           {lastTrace.length > 0 && (
             <div className="border-t border-stone-100 px-4 py-2.5">
-              <button onClick={() => setShowTrace((v) => !v)} className="inline-flex items-center gap-1.5 text-xs font-extrabold text-stone-600 hover:text-[#c7431f]">
+              <button onClick={() => setShowTrace((v) => !v)} className="inline-flex items-center gap-1.5 text-xs font-extrabold tg-ink2 hover:text-[var(--brand-ink)]">
                 <ChevronDown className={`h-4 w-4 transition ${showTrace ? 'rotate-180' : ''}`} />
-                Last turn: {lastTrace.length} backend tool calls (full trace in Genie Lab)
+                Last turn: {lastTrace.length} tool calls · {lastTrace.filter((t) => t.via_mcp).length} via MCP · {lastTrace.reduce((a, t) => a + (t.latency_ms || 0), 0)}ms total (full trace in Genie Lab)
               </button>
               {showTrace && (
-                <ul className="mt-2 space-y-1 font-mono text-[11.5px] text-stone-600">
+                <ul className="mt-2 space-y-1 font-mono text-[11.5px] tg-ink2">
                   {lastTrace.map((t, i) => (
                     <li key={i} className="flex flex-wrap gap-x-2">
-                      <span className="font-bold text-stone-900">{t.tool}</span>
+                      <span className="font-bold tg-ink">{t.tool}</span>
                       <span className={t.status === 'success' ? 'text-emerald-700' : 'text-red-600'}>{t.status}</span>
-                      <span className="text-stone-400">{t.latency_ms}ms</span>
-                      <span className="truncate text-stone-400">{JSON.stringify(t.arguments)}</span>
+                      <span className={`font-bold ${t.via_mcp ? 'text-[var(--brand-dark)]' : 'tg-faint'}`}>
+                        {t.via_mcp ? `MCP · ${t.transport ?? 'mcp'}` : 'internal'}
+                      </span>
+                      <span className="tg-faint">{t.latency_ms}ms</span>
+                      <span className="truncate tg-faint">{JSON.stringify(t.arguments)}</span>
                     </li>
                   ))}
                 </ul>

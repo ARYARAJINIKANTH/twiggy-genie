@@ -2,8 +2,8 @@
 """Import the dataset into the configured database (Postgres in prod).
 
 Usage (from backend/):
-    python scripts/import_dataset.py            # import if empty
-    python scripts/import_dataset.py --force    # wipe & re-import
+    python scripts/import_dataset.py            # upsert official dataset (idempotent)
+    python scripts/import_dataset.py --force    # upsert + remove stale rows (users/orders kept)
 """
 import sys
 from pathlib import Path

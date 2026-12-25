@@ -596,6 +596,24 @@ def place_order(db: Session, user: User, confirmation_id: str, additional_confir
             "Additional explicit confirmation is required.",
             code="HIGH_VALUE_CONFIRMATION_REQUIRED", status_code=400)
 
+    # Consume the confirmation atomically, in the SAME transaction that
+    # creates the order: a conditional UPDATE that only succeeds while the
+    # confirmation is still unused/uninvalidated. Concurrent duplicate
+    # placements therefore produce exactly one order — the loser matches
+    # zero rows and is rejected as reused (never a second order).
+    consumed = (
+        db.query(OrderConfirmation)
+        .filter(
+            OrderConfirmation.confirmation_id == confirmation_id,
+            OrderConfirmation.used_at.is_(None),
+            OrderConfirmation.invalidated_at.is_(None),
+        )
+        .update({"used_at": now_utc()}, synchronize_session=False)
+    )
+    if consumed != 1:
+        db.rollback()
+        raise CommerceError("This confirmation has already been used", code="CONFIRMATION_REUSED", status_code=400)
+
     p = user.profile
     eta_dt = now_utc() + timedelta(minutes=eta)
     order = Order(
@@ -616,7 +634,7 @@ def place_order(db: Session, user: User, confirmation_id: str, additional_confir
             allergens=list(dish.allergens or []),
         ))
     db.add(OrderStatusHistory(order_id=order.id, status="PLACED", note="Order placed"))
-    conf.used_at = now_utc()
+    # conf.used_at was set by the atomic consume above (same transaction).
     for i in items:
         db.delete(i)
     _record_preferences(db, user, restaurant, dishes)

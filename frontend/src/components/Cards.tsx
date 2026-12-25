@@ -20,7 +20,7 @@ export function VegMark({ dish, size = 16 }: { dish: Dish; size?: number }) {
   return (
     <span
       title={title}
-      className="inline-flex shrink-0 items-center justify-center rounded-[3px] bg-white"
+      className="inline-flex shrink-0 items-center justify-center rounded-[3px] tg-surface"
       style={{ width: size, height: size, border: `1.8px solid ${border}` }}
     >
       <span
@@ -59,7 +59,7 @@ function PriceBandDots({ band }: { band?: number }) {
   return (
     <span className="inline-flex items-center gap-1" title={`Price band ${band} of 3`} aria-label={`Price band ${band} of 3`}>
       {[1, 2, 3].map((n) => (
-        <span key={n} className={`h-1.5 w-1.5 rounded-full ${n <= band ? 'bg-[#ff6b35]' : 'bg-stone-300'}`} />
+        <span key={n} className={`h-1.5 w-1.5 rounded-full ${n <= band ? 'bg-[#ff6b35]' : 'tg-track'}`} />
       ))}
     </span>
   );
@@ -71,7 +71,7 @@ export function RestaurantCard({ restaurant }: { restaurant: Restaurant }) {
     <Tilt max={5} className="h-full">
       <Link
         to={`/restaurant/${restaurant.id}`}
-        className="card-shadow group flex h-full flex-col overflow-hidden rounded-[24px] border border-stone-200/80 bg-white transition-shadow duration-300 hover:shadow-[0_24px_50px_-18px_rgba(21,60,50,0.35)]"
+        className="card-shadow group flex h-full flex-col overflow-hidden rounded-[24px] border tg-border tg-surface transition-shadow duration-300 hover:shadow-[0_24px_50px_-18px_rgba(21,60,50,0.35)]"
       >
         <div className="relative h-48 overflow-hidden">
           <img
@@ -105,13 +105,13 @@ export function RestaurantCard({ restaurant }: { restaurant: Restaurant }) {
         </div>
         <div className="flex flex-1 flex-col p-4">
           <div className="flex items-start justify-between gap-2">
-            <h3 className="font-display line-clamp-1 text-[19px] font-bold text-stone-900">{restaurant.name}</h3>
+            <h3 className="font-display line-clamp-1 text-[19px] font-bold tg-ink">{restaurant.name}</h3>
           </div>
-          <p className="mt-0.5 text-sm font-medium text-stone-500">
+          <p className="mt-0.5 text-sm font-medium tg-muted">
             {restaurant.cuisine} · {restaurant.area && restaurant.area !== restaurant.city ? `${restaurant.area}, ` : ''}
             {restaurant.city}
           </p>
-          <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] font-semibold text-stone-600">
+          <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] font-semibold tg-ink2">
             {eta ? (
               <span className="inline-flex items-center gap-1">
                 <Clock className="h-3.5 w-3.5 text-[#ff6b35]" /> {eta} min
@@ -124,13 +124,13 @@ export function RestaurantCard({ restaurant }: { restaurant: Restaurant }) {
           {restaurant.tags?.length ? (
             <div className="mt-3 flex flex-wrap gap-1.5">
               {restaurant.tags.slice(0, 3).map((t) => (
-                <span key={t} className="rounded-full bg-[#f4ebdd] px-2 py-0.5 text-[11px] font-bold text-stone-600">
+                <span key={t} className="rounded-full tg-bgsoft px-2 py-0.5 text-[11px] font-bold tg-ink2">
                   {t}
                 </span>
               ))}
             </div>
           ) : null}
-          <span className="mt-auto inline-flex items-center gap-1 pt-3 text-[13px] font-extrabold text-[#e4572e] opacity-0 transition-all duration-300 group-hover:opacity-100">
+          <span className="mt-auto inline-flex items-center gap-1 pt-3 text-[13px] font-extrabold text-[var(--brand-dark)] opacity-0 transition-all duration-300 group-hover:opacity-100">
             View menu <span aria-hidden>→</span>
           </span>
         </div>
@@ -174,7 +174,7 @@ export function DishCard({
 
   return (
     <Tilt max={compact ? 3 : 5} className="h-full">
-      <article className="card-shadow group flex h-full flex-col overflow-hidden rounded-[24px] border border-stone-200/80 bg-white transition-shadow duration-300 hover:shadow-[0_24px_50px_-18px_rgba(21,60,50,0.35)]">
+      <article className="card-shadow group flex h-full flex-col overflow-hidden rounded-[24px] border tg-border tg-surface transition-shadow duration-300 hover:shadow-[0_24px_50px_-18px_rgba(21,60,50,0.35)]">
         {!compact && (
           <div className="relative h-44 overflow-hidden">
             <img
@@ -205,13 +205,13 @@ export function DishCard({
         <div className="flex flex-1 flex-col p-4">
           <div className="flex items-start gap-2">
             <VegMark dish={dish} />
-            <h4 className="flex-1 text-[15px] font-extrabold leading-snug text-stone-900">{dish.name}</h4>
-            <span className="text-[15px] font-extrabold text-stone-900">{rs(dish.price)}</span>
+            <h4 className="flex-1 text-[15px] font-extrabold leading-snug tg-ink">{dish.name}</h4>
+            <span className="text-[15px] font-extrabold tg-ink">{rs(dish.price)}</span>
           </div>
-          {dish.restaurant_name && <p className="mt-0.5 pl-6 text-xs font-semibold text-stone-500">{dish.restaurant_name}</p>}
-          {dish.description && <p className="mt-1.5 line-clamp-2 pl-6 text-[13px] leading-relaxed text-stone-500">{dish.description}</p>}
+          {dish.restaurant_name && <p className="mt-0.5 pl-6 text-xs font-semibold tg-muted">{dish.restaurant_name}</p>}
+          {dish.description && <p className="mt-1.5 line-clamp-2 pl-6 text-[13px] leading-relaxed tg-muted">{dish.description}</p>}
 
-          <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 pl-6 text-xs font-semibold text-stone-600">
+          <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 pl-6 text-xs font-semibold tg-ink2">
             <SpiceLabel level={dish.spice_level} label={dish.spice_label} />
             <span className="inline-flex items-center gap-1">
               <Star className="h-3.5 w-3.5 text-amber-500" fill="currentColor" strokeWidth={0} /> {Number(dish.rating).toFixed(1)}
@@ -234,7 +234,7 @@ export function DishCard({
             </p>
           )}
           {dish.explanation && (
-            <p className="mt-2 rounded-xl bg-[#f4ebdd] px-2.5 py-1.5 text-[11.5px] font-medium leading-snug text-stone-600">
+            <p className="mt-2 rounded-xl tg-bgsoft px-2.5 py-1.5 text-[11.5px] font-medium leading-snug tg-ink2">
               {dish.explanation}
             </p>
           )}
@@ -246,7 +246,7 @@ export function DishCard({
           )}
 
           <div className="mt-auto flex items-center justify-between pt-3">
-            <span className="text-xs font-semibold text-stone-400">{dish.prep_minutes ?? dish.prep_time_min} min prep</span>
+            <span className="text-xs font-semibold tg-faint">{dish.prep_minutes ?? dish.prep_time_min} min prep</span>
             {onAdd && (
               <motion.button
                 whileTap={{ scale: 0.93 }}

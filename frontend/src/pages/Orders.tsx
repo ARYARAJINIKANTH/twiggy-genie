@@ -34,7 +34,7 @@ function Timeline({ order }: { order: Order }) {
         return (
           <li key={step} className="relative text-center">
             {i > 0 && (
-              <span className="absolute right-1/2 top-5 h-[3px] w-full overflow-hidden rounded-full bg-stone-200">
+              <span className="absolute right-1/2 top-5 h-[3px] w-full overflow-hidden rounded-full tg-track">
                 {i <= currentIdx && (
                   <motion.span
                     className="block h-full rounded-full bg-gradient-to-r from-[#153c32] to-[#ff6b35]"
@@ -47,14 +47,14 @@ function Timeline({ order }: { order: Order }) {
             )}
             <span
               className={`relative z-10 mx-auto flex h-10 w-10 items-center justify-center rounded-full border-2 ${
-                done ? 'border-[#153c32] bg-[#153c32] text-white shadow-md shadow-[#153c32]/30' : 'border-stone-300 bg-white text-stone-400'
+                done ? 'border-[#153c32] bg-[#153c32] text-white shadow-md shadow-[#153c32]/30' : 'tg-borders tg-surface tg-faint'
               } ${step === order.status ? 'pulse-dot' : ''}`}
             >
               <Icon className="h-5 w-5" />
             </span>
-            <p className={`mt-2 text-xs font-extrabold sm:text-[13px] ${done ? 'text-stone-900' : 'text-stone-400'}`}>{meta.label}</p>
-            <p className="hidden px-1 text-[11px] font-medium text-stone-400 sm:block">{meta.hint}</p>
-            {entry?.at && <p className="text-[10px] font-semibold text-stone-400">{new Date(entry.at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}</p>}
+            <p className={`mt-2 text-xs font-extrabold sm:text-[13px] ${done ? 'tg-ink' : 'tg-faint'}`}>{meta.label}</p>
+            <p className="hidden px-1 text-[11px] font-medium tg-faint sm:block">{meta.hint}</p>
+            {entry?.at && <p className="text-[10px] font-semibold tg-faint">{new Date(entry.at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}</p>}
           </li>
         );
       })}
@@ -99,7 +99,7 @@ export default function OrdersPage() {
   if (!user) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-20 text-center sm:px-6">
-        <Home className="mx-auto h-10 w-10 text-stone-400" />
+        <Home className="mx-auto h-10 w-10 tg-faint" />
         <h1 className="font-display mt-4 text-3xl font-bold">Log in to track orders</h1>
         <Link to="/login" className="mt-5 inline-block rounded-full bg-[#e4572e] px-6 py-3 text-sm font-bold text-white hover:bg-[#c7431f]">
           Log in
@@ -111,8 +111,8 @@ export default function OrdersPage() {
   return (
     <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
       <Eyebrow>OrderPulse</Eyebrow>
-      <h1 className="font-display mt-2 text-5xl font-bold text-stone-900">Your <span className="italic text-[#ff6b35]">orders</span></h1>
-      <p className="mt-1 text-sm font-medium text-stone-500">
+      <h1 className="font-display mt-2 text-5xl font-bold tg-ink">Your <span className="italic text-[#ff6b35]">orders</span></h1>
+      <p className="mt-1 text-sm font-medium tg-muted">
         Status advances automatically (backend simulator) — this page refreshes every few seconds.
       </p>
 
@@ -125,9 +125,9 @@ export default function OrdersPage() {
           ))}
         </div>
       ) : orders.length === 0 ? (
-        <div className="mt-8 rounded-3xl border border-dashed border-stone-300 bg-white/70 px-6 py-16 text-center">
-          <p className="text-lg font-extrabold text-stone-800">No orders yet</p>
-          <p className="mt-1 text-sm font-medium text-stone-500">When you order, it will show up here with a live timeline.</p>
+        <div className="mt-8 rounded-3xl border border-dashed tg-borders tg-surface70 px-6 py-16 text-center">
+          <p className="text-lg font-extrabold tg-ink">No orders yet</p>
+          <p className="mt-1 text-sm font-medium tg-muted">When you order, it will show up here with a live timeline.</p>
           <Link to="/explore" className="mt-5 inline-block rounded-full bg-[#ff6b35] px-5 py-2.5 text-sm font-bold text-white shadow transition hover:bg-[#e4572e]">
             Find something tasty
           </Link>
@@ -136,17 +136,17 @@ export default function OrdersPage() {
         <div className="mt-6 space-y-5">
           {orders.map((order, oi) => (
             <Reveal key={order.id} delay={Math.min(oi * 0.08, 0.3)} y={18}>
-            <article className="card-shadow rounded-[28px] border border-stone-200/80 bg-white p-5 sm:p-6">
+            <article className="card-shadow rounded-[28px] border tg-border tg-surface p-5 sm:p-6">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h2 className="text-lg font-extrabold text-stone-900">
+                  <h2 className="text-lg font-extrabold tg-ink">
                     {order.restaurant_name}
-                    <span className="ml-2 text-sm font-bold text-stone-400">#{order.id}</span>
+                    <span className="ml-2 text-sm font-bold tg-faint">#{order.id}</span>
                   </h2>
-                  <p className="mt-0.5 text-sm font-medium text-stone-500">
+                  <p className="mt-0.5 text-sm font-medium tg-muted">
                     {order.items.map((i) => `${i.quantity} × ${i.name}`).join(', ')}
                   </p>
-                  <p className="mt-1 text-xs font-semibold text-stone-400">
+                  <p className="mt-1 text-xs font-semibold tg-faint">
                     {order.created_at ? new Date(order.created_at).toLocaleString('en-IN') : ''} · ETA ~{order.eta_minutes} min · total {rs(order.total)}
                   </p>
                 </div>
@@ -157,7 +157,7 @@ export default function OrdersPage() {
                         ? 'bg-red-100 text-red-700'
                         : order.status === 'DELIVERED'
                           ? 'bg-[#153c32] text-white'
-                          : 'bg-[#f3ecdf] text-stone-700'
+                          : 'tg-chip tg-ink2'
                     }`}
                   >
                     {order.status.replace('_', ' ')}
@@ -165,7 +165,7 @@ export default function OrdersPage() {
                   {(order.status === 'PLACED' || order.status === 'ACCEPTED') && (
                     <button
                       onClick={() => cancel(order.id)}
-                      className="rounded-full border border-red-300 bg-white px-3.5 py-1.5 text-xs font-extrabold text-red-600 hover:bg-red-50"
+                      className="rounded-full border border-red-300 tg-surface px-3.5 py-1.5 text-xs font-extrabold text-red-600 hover:bg-red-50"
                     >
                       Cancel order
                     </button>

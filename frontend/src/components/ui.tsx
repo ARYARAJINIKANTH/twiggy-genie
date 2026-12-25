@@ -88,7 +88,7 @@ export function Eyebrow({ children, light = false }: { children: ReactNode; ligh
   return (
     <span
       className={`inline-flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.22em] ${
-        light ? 'text-amber-200' : 'text-[#e4572e]'
+        light ? 'text-amber-200' : 'text-[var(--brand-dark)]'
       }`}
     >
       <span className={`h-px w-8 ${light ? 'bg-amber-200/70' : 'bg-[#ff6b35]'}`} />
@@ -99,7 +99,7 @@ export function Eyebrow({ children, light = false }: { children: ReactNode; ligh
 
 export function RestaurantSkeleton() {
   return (
-    <div className="overflow-hidden rounded-[24px] border border-stone-200/80 bg-white" aria-hidden>
+    <div className="overflow-hidden rounded-[24px] border tg-border tg-surface" aria-hidden>
       <div className="skeleton h-48 w-full" />
       <div className="space-y-3 p-4">
         <div className="skeleton h-5 w-3/4 rounded-full" />
@@ -112,7 +112,7 @@ export function RestaurantSkeleton() {
 
 export function DishSkeleton() {
   return (
-    <div className="overflow-hidden rounded-[24px] border border-stone-200/80 bg-white" aria-hidden>
+    <div className="overflow-hidden rounded-[24px] border tg-border tg-surface" aria-hidden>
       <div className="skeleton h-40 w-full" />
       <div className="space-y-3 p-4">
         <div className="skeleton h-5 w-2/3 rounded-full" />

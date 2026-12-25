@@ -33,6 +33,12 @@ class Settings(BaseSettings):
     high_value_threshold: float = 2000.0
     # Base URL advertised to MCP clients as the resource server.
     mcp_resource_url: str = "http://127.0.0.1:8000"
+    # How the Genie agent reaches its tools: "memory" (in-process MCP client
+    # session against the same FastMCP server) or "http" (Streamable HTTP to
+    # agent_mcp_url / mcp_resource_url + /mcp, with the user's bearer token).
+    # Both execute the identical MCP tool definitions and validation.
+    agent_mcp_transport: str = "memory"
+    agent_mcp_url: str = ""
     # CORS origins for the deployed frontend (comma-separated, "*" for local).
     cors_origins: str = "*"
 

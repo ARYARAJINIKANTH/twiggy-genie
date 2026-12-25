@@ -5,8 +5,8 @@ interface AuthState {
   user: UserProfile | null;
   cart: Cart | null;
   loading: boolean;
-  login: (email: string, password: string) => Promise<void>;
-  signup: (body: Record<string, unknown>) => Promise<void>;
+  login: (email: string, password: string, remember?: boolean) => Promise<UserProfile>;
+  signup: (body: Record<string, unknown>, remember?: boolean) => Promise<UserProfile>;
   logout: () => void;
   refreshUser: () => Promise<void>;
   refreshCart: () => Promise<void>;
@@ -53,18 +53,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     })();
   }, [refreshUser, refreshCart]);
 
-  const login = async (email: string, password: string) => {
+  const login = async (email: string, password: string, remember = true): Promise<UserProfile> => {
     const res = await api.login(email, password);
-    setToken(res.access_token);
+    setToken(res.access_token, remember);
     setUser(res.user);
     await refreshCart();
+    return res.user;
   };
 
-  const signup = async (body: Record<string, unknown>) => {
+  const signup = async (body: Record<string, unknown>, remember = true): Promise<UserProfile> => {
     const res = await api.signup(body);
-    setToken(res.access_token);
+    setToken(res.access_token, remember);
     setUser(res.user);
     await refreshCart();
+    return res.user;
   };
 
   const logout = () => {

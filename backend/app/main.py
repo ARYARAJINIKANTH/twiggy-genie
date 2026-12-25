@@ -27,6 +27,13 @@ from app.services.dataset_import import import_if_empty
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Production-hygiene warnings (never print secret values themselves).
+    if settings.jwt_secret in ("", "dev-only-change-me-in-production"):
+        print("[twiggy] WARNING: JWT_SECRET is not set (dev default in use). "
+              "Set a long random JWT_SECRET before exposing this server.", flush=True)
+    if (settings.cors_origins or "").strip() == "*":
+        print("[twiggy] NOTE: CORS_ORIGINS=* allows any origin. Set explicit "
+              "frontend origins in production.", flush=True)
     init_db()
     db = SessionLocal()
     try:

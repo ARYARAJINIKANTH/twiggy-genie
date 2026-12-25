@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ShieldCheck } from 'lucide-react';
+import { Check, Moon, Palette, ShieldCheck, Sparkles, Sun, WandSparkles } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { api, ApiError, rs, type Order } from '../services/api';
 import { motion } from 'framer-motion';
 import { Eyebrow, Reveal } from '../components/ui';
+import { useTheme, type ThemeName } from '../context/ThemeContext';
 
 const DIET_OPTIONS = [
   ['veg', 'Vegetarian'],
@@ -15,6 +16,7 @@ const DIET_OPTIONS = [
 
 export default function ProfilePage() {
   const { user, refreshUser } = useAuth();
+  const { theme, setTheme } = useTheme();
   const [name, setName] = useState('');
   const [address, setAddress] = useState('');
   const [city, setCity] = useState('');
@@ -73,26 +75,71 @@ export default function ProfilePage() {
   };
 
   const inputCls =
-    'w-full rounded-xl border border-stone-300 bg-white px-3.5 py-3 text-[15px] font-medium shadow-sm outline-none transition focus:border-[#ff6b35] focus:shadow-[0_0_0_4px_rgba(255,107,53,0.15)]';
-  const labelCls = 'mb-1.5 block text-xs font-extrabold uppercase tracking-wide text-stone-500';
+    'w-full rounded-xl border tg-borders tg-surface px-3.5 py-3 text-[15px] font-medium shadow-sm outline-none transition focus:border-[#ff6b35] focus:shadow-[0_0_0_4px_rgba(255,107,53,0.15)]';
+  const labelCls = 'mb-1.5 block text-xs font-extrabold uppercase tracking-wide tg-muted';
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
       <Eyebrow>Your safety profile</Eyebrow>
-      <h1 className="font-display mt-2 text-5xl font-bold text-stone-900">Profile &amp; <span className="italic text-[#ff6b35]">food safety</span></h1>
-      <p className="mt-1.5 text-sm font-medium text-stone-500">{user.email}</p>
+      <h1 className="font-display mt-2 text-5xl font-bold tg-ink">Profile &amp; <span className="italic text-[#ff6b35]">food safety</span></h1>
+      <p className="mt-1.5 text-sm font-medium tg-muted">{user.email}</p>
 
-      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[1.25fr_1fr]">
-        <form onSubmit={save} className="card-shadow rounded-[28px] border border-stone-200/80 bg-white p-6 sm:p-7">
+            {/* appearance + personalisation shortcuts */}
+      <div className="mt-6 grid gap-5 lg:grid-cols-[1.25fr_1fr]">
+        <section className="card-shadow rounded-[28px] border tg-border tg-surface p-6" aria-label="Appearance">
+          <h2 className="inline-flex items-center gap-2 text-lg font-extrabold tg-ink">
+            <Palette className="h-5 w-5 text-[#ff6b35]" /> Appearance
+          </h2>
+          <p className="mt-1 text-sm font-medium tg-muted">Choose Twiggy Genie's theme. It applies to every page and is remembered on this device.</p>
+          <div className="mt-4 grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Theme">
+            {([
+              { value: 'light', label: 'Light', hint: 'Warm ivory & forest', icon: Sun, swatch: 'linear-gradient(135deg,#fff9f0 55%,#ff6b35 55%)' },
+              { value: 'dark', label: 'Dark', hint: 'Charcoal & warm glow', icon: Moon, swatch: 'linear-gradient(135deg,#221e1a 55%,#ff7d49 55%)' },
+              { value: 'glass', label: 'Liquid Glass', hint: 'Frosted translucent', icon: Sparkles, swatch: 'linear-gradient(135deg,#fdf7ec 30%,#ffd9c2 60%,#b9d6c3 100%)' },
+            ] as { value: ThemeName; label: string; hint: string; icon: typeof Sun; swatch: string }[]).map((o) => {
+              const Icon = o.icon;
+              const selected = theme === o.value;
+              return (
+                <button
+                  key={o.value}
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => setTheme(o.value)}
+                  className={`rounded-2xl border-2 p-3.5 text-left transition ${selected ? 'border-[#ff6b35] shadow-md' : 'tg-border hover:border-[#ff6b35]/60'}`}
+                >
+                  <span className="block h-12 w-full rounded-xl border tg-border" style={{ background: o.swatch }} aria-hidden />
+                  <span className="mt-2.5 flex items-center gap-1.5 text-sm font-extrabold tg-ink">
+                    <Icon className="h-4 w-4 text-[#ff6b35]" /> {o.label}
+                    {selected && <Check className="ml-auto h-4 w-4 text-[#ff6b35]" strokeWidth={3} />}
+                  </span>
+                  <span className="block text-xs font-semibold tg-muted">{o.hint}</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+        <section className="card-shadow rounded-[28px] border tg-border tg-surface p-6" aria-label="Personalisation">
+          <h2 className="inline-flex items-center gap-2 text-lg font-extrabold tg-ink">
+            <WandSparkles className="h-5 w-5 text-[#ff6b35]" /> Personalisation flow
+          </h2>
+          <p className="mt-1 text-sm font-medium tg-muted">Revisit the guided setup to retune your city, diet, allergens and budget step by step.</p>
+          <Link to="/onboarding?redo=1" className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#153c32] px-5 py-2.5 text-sm font-bold text-white shadow-md transition hover:bg-[#ff6b35]">
+            <Sparkles className="h-4 w-4" /> Open guided setup
+          </Link>
+        </section>
+      </div>
+
+<div className="mt-6 grid items-start gap-6 lg:grid-cols-[1.25fr_1fr]">
+        <form onSubmit={save} className="card-shadow rounded-[28px] border tg-border tg-surface p-6 sm:p-7">
           <div className="flex items-start gap-3 rounded-2xl border border-[#153c32]/15 bg-[#eef5ef] px-4 py-3.5">
-            <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#1e5631]" />
-            <p className="text-[13px] font-medium leading-relaxed text-stone-600">
+            <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 tg-forestac" />
+            <p className="text-[13px] font-medium leading-relaxed tg-ink2">
               These preferences are enforced by backend code on every search, recommendation, add-to-cart, preview and
               order placement — Genie cannot talk its way around them, and neither can a restaurant description.
             </p>
           </div>
 
-          {message && <p className="mt-4 rounded-xl bg-[#f4ebdd] px-4 py-3 text-sm font-bold text-stone-800">{message}</p>}
+          {message && <p className="mt-4 rounded-xl tg-bgsoft px-4 py-3 text-sm font-bold tg-ink">{message}</p>}
 
           <div className="mt-6 grid gap-4 sm:grid-cols-2">
             <div>
@@ -146,31 +193,31 @@ export default function ProfilePage() {
           </motion.button>
         </form>
 
-        <aside className="card-shadow rounded-[28px] border border-stone-200/80 bg-white p-6">
-          <h2 className="text-lg font-extrabold text-stone-900">Previous orders</h2>
+        <aside className="card-shadow rounded-[28px] border tg-border tg-surface p-6">
+          <h2 className="text-lg font-extrabold tg-ink">Previous orders</h2>
           {orders.length === 0 ? (
-            <p className="mt-3 text-sm font-medium text-stone-500">
+            <p className="mt-3 text-sm font-medium tg-muted">
               No orders yet. Your first order will appear here, and Genie learns your favourite cuisines from it.
             </p>
           ) : (
             <ul className="mt-4 space-y-3">
               {orders.map((o) => (
-                <li key={o.id} className="rounded-xl bg-[#fff9f0] px-4 py-3 ring-1 ring-stone-200/70">
+                <li key={o.id} className="rounded-xl tg-bg px-4 py-3 ring-1 ring-[var(--border)]">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="truncate text-sm font-extrabold text-stone-900">{o.restaurant_name}</p>
-                    <span className="shrink-0 text-xs font-bold text-stone-500">{rs(o.total)}</span>
+                    <p className="truncate text-sm font-extrabold tg-ink">{o.restaurant_name}</p>
+                    <span className="shrink-0 text-xs font-bold tg-muted">{rs(o.total)}</span>
                   </div>
-                  <p className="mt-0.5 truncate text-xs font-medium text-stone-500">
+                  <p className="mt-0.5 truncate text-xs font-medium tg-muted">
                     {o.items.map((i) => `${i.quantity} × ${i.name}`).join(', ')}
                   </p>
-                  <p className="mt-1 text-[11px] font-bold uppercase tracking-wide text-stone-400">
+                  <p className="mt-1 text-[11px] font-bold uppercase tracking-wide tg-faint">
                     #{o.id} · {o.status.replace('_', ' ')}
                   </p>
                 </li>
               ))}
             </ul>
           )}
-          <Link to="/orders" className="mt-4 inline-block text-sm font-bold text-[#c7431f] hover:underline">
+          <Link to="/orders" className="mt-4 inline-block text-sm font-bold tg-brandink hover:underline">
             View all orders &amp; tracking
           </Link>
         </aside>

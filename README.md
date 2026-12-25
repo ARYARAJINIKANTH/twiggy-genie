@@ -1,10 +1,27 @@
 # Twiggy Genie — Intelligence behind every order
 
 A complete, production-style food delivery platform with a natural-language ordering agent (**Genie**), a
-deterministic backend **Trust Engine** for dietary/allergen/budget safety, and a remote **MCP server** exposing the
-same commerce tools to external AI clients.
+deterministic backend **Trust Engine** for dietary/allergen/budget safety, and a remote **MCP server**.
+Genie itself is a real MCP client: every canonical operation (search, menu, cart, preview, place, track, cancel)
+executes through the official MCP Python SDK `ClientSession` against the *same* FastMCP server external AI
+clients use at `/mcp` — one tool interface, one implementation, no drift.
 
 Built for the AI Engineer Round 2 evaluation: real dataset, real API, real MCP integration, real tests, real evals.
+
+---
+
+## Problem & solution
+
+**Problem.** AI assistants can chat about food, but they cannot safely *complete* an order: they hallucinate
+prices, ignore allergies, and must never be trusted to place an order on a vague "sure, sounds good". Competition
+judges therefore need a backend where safety does not depend on the model at all.
+
+**Solution.** Twiggy Genie puts every rule in deterministic backend code (the Trust Engine + commerce services)
+and exposes ordering to *any* AI assistant through one MCP server. The assistant proposes; the backend disposes —
+diet/allergen/budget are enforced server-side at search, cart, preview and placement; an order can only be
+placed against a backend-minted, cart-bound, single-use confirmation ID after the user explicitly says YES.
+Genie (this project's own agent) uses the exact same MCP tools external assistants use, so it exercises the
+identical guarantees in every demo and evaluation run.
 
 ---
 
@@ -43,7 +60,7 @@ intent parser. Set either key and the same agent gains LLM intent extraction —
 **Food commerce (real, not mocked)**
 - **Official competition dataset** (`dataset/*.json`, twiggy_genie_v1): 120 restaurants (`R001`–`R120`) / 3,000 dishes
   (`D0001`–`D3000`) / 40 intents, imported with IDs and official values preserved verbatim (see mapping below).
-  The earlier spec-generated fallback dataset is preserved under `dataset/generated_fallback/` and is **not** the active dataset.
+  This judge-provided dataset is the only dataset in the project — no sample/generated copy is kept.
 - Discovery with filters: cuisine, city, dietary compatibility, max price, minimum rating, max ETA, open-now.
 - Menus expose the official per-dish fields — `veg_type` (veg|egg|nonveg), `jain_friendly`, numeric `spice_level` 0–5
   (plus a derived `spice_label`), `prep_minutes`, allergens, price, rating — with `is_veg/is_jain/is_eggetarian`
@@ -61,6 +78,9 @@ intent parser. Set either key and the same agent gains LLM intent extraction —
 - Multi-turn: *“Make it two”*, *“Add one more dosa”*, *“Remove that”*, *“Swap the paneer for something less spicy”*,
   *“Show my cart”*, *“Track my order”*, *“Cancel my order”*.
 - Mandatory safe sequence: search → safety-filter → add → **preview** → explicit YES → place. Never auto-places.
+- All eight canonical operations run **through MCP** (`AGENT_MCP_TRANSPORT=memory` in-process client session by
+  default, or `http` = Streamable HTTP to `/mcp` with the user's bearer token); every trace row is tagged
+  `via_mcp` + `transport`, so the Lab/UI show exactly how each call executed.
 - One clarifying question when a request is genuinely vague; profile defaults fill the rest silently.
 - **Genie Match** ranking: deterministic, explainable scoring (budget fit, spice match, ratings, ETA fit,
   cuisine preference, popularity) applied only *after* hard safety filters.
@@ -77,7 +97,9 @@ intent parser. Set either key and the same agent gains LLM intent extraction —
 
 **Confirmation security**
 - `preview_order` mints a backend-generated, `secrets`-based confirmation ID bound to user + cart hash + totals,
-  expiring in 600s, single-use, invalidated by any cart change. The LLM/client can never invent or reuse one.
+  expiring in 600s, single-use, invalidated by any cart change. Placement consumes it with an atomic conditional
+  UPDATE in the order-creating transaction — concurrent duplicate placements yield exactly one order. The
+  LLM/client can never invent or reuse one.
 
 **Remote MCP server (`/mcp`, Streamable HTTP)**
 - Official MCP Python SDK, Bearer-JWT authentication on every request (401 without a valid token).
@@ -91,7 +113,9 @@ latency, trust-engine checks, confirmation lifecycle. No fabricated data; tokens
 
 ## Actual evaluation results (measured, not claimed)
 
-Run: `python evals/run_evals.py` (all 40 dataset intents, fresh eval user per intent, end-to-end via `/api/chat`).
+Run: `python evals/run_evals.py` (all 40 dataset intents, fresh eval user per intent, end-to-end via `/api/chat`
+against a live server — `TWIGGY_BASE_URL=http://localhost:8000 python evals/run_evals.py`). The `http` MCP
+transport was additionally smoke-verified end-to-end (search → preview → YES → order placed, bearer-authenticated).
 
 | Metric | Result |
 |---|---|
@@ -99,10 +123,21 @@ Run: `python evals/run_evals.py` (all 40 dataset intents, fresh eval user per in
 | Diet violations | **0** |
 | Allergen violations | **0** |
 | Budget violations | **0** |
-| Avg. tool calls / intent | 3.58 |
-| Avg. latency / intent | 518 ms (includes fresh eval-user token issuance per intent) |
+| Avg. tool calls / intent | 22.52 (each candidate restaurant's menu is fetched via the MCP `get_menu` tool) |
+| Avg. latency / intent | 1,135 ms (includes fresh eval-user token issuance per intent; live server, MCP-backed Genie) |
+| Avg. MCP / internal calls | 21.68 external-MCP tool calls + 0.85 internal agent operations per intent (trace-tagged, not estimated) |
+| DB-state verification | Every intent re-reads `/api/orders` + `/api/cart` from the database afterwards: 0 orders persisted (no auto-place), carts match responses |
 | Confirmation behaviour | 0 auto-placed orders; every food request ended in a pending preview or an explicit question |
 | Estimated API cost | $0.00 (deterministic parser path; no LLM key configured during this run) |
+
+**A failure we found and fixed.** The first run of these official intents against the finished backend scored
+**33/40**. Root causes were real agent bugs, not harness quirks: (1) genuinely vague requests ("something nice")
+were answered with guesses instead of one clarifying question; (2) a bulk budget ("10 biryanis within ₹X") was
+applied per-dish instead of to the whole cart, so previews blew past both the budget and the ₹2,000 line without
+the second confirmation; (3) literal allergen-named dishes ("egg fried rice" for an egg-allergic user) were
+partially name-matched instead of refused with safe alternatives. All three were fixed in the intent
+parser/agent (clarify-on-vague, total-budget semantics, refuse-literal-allergen-dish), taking the suite to
+40/40 — the fixes are covered by the same eval intents that exposed them, so regressions would re-fail loudly.
 
 Notes (honest limitations of the metric): refuse-or-alternative intents (#3 prawn/shellfish, #10 soy-allergic Chinese
 — every official Chinese dish contains soy — and #12 egg-fried-rice for an egg-allergic user) pass by refusing the
@@ -112,10 +147,16 @@ peanut-free alternatives and places nothing. Intent #5 (10 paneer biryanis, prof
 >₹2,000 preview that demands the second confirmation.
 Full machine-readable output: [`evals/results.json`](evals/results.json).
 
-Automated tests: **22 passed** (`cd backend && python -m pytest tests/ -q`) — auth, isolation, diet/allergen/budget
+Automated tests: **28 passed** (`cd backend && python -m pytest tests/ -q`) — auth, isolation, diet/allergen/budget
 filtering, closed-restaurant rejection, cart CRUD, confirmation lifecycle (invalid/expired/reused/cart-changed/
-other-user/high-value), order lifecycle + cancellation, prompt-injection resistance, multi-turn agent, and a real
-MCP-over-HTTP end-to-end test against a spawned uvicorn server.
+other-user/high-value), expired/invalid JWT rejection on REST **and** MCP, atomic concurrent double-placement
+(exactly one order), importer idempotency, chat-trace
+MCP-transport tagging, order lifecycle + cancellation, prompt-injection resistance, multi-turn agent, and a real
+MCP-over-HTTP end-to-end test against a spawned uvicorn server. Dataset parity audit:
+`cd backend && python scripts/verify_dataset.py`.
+Competition walkthrough demo (15 steps: register → MCP discovery → cart → allergen block → preview →
+confirm → track → cancel → Genie-over-MCP trace; needs the server running):
+`cd backend && python scripts/demo_walkthrough.py` — see [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md).
 
 ---
 
@@ -134,17 +175,19 @@ MCP-over-HTTP end-to-end test against a spawned uvicorn server.
 ## Architecture (short version — see [ARCHITECTURE.md](ARCHITECTURE.md))
 
 ```
-Browser ──vite proxy──▶ FastAPI ──▶ REST /api/* ──┐
-External MCP client ──▶ /mcp (Bearer JWT) ───────┤
-Genie agent (chat) ──────────────────────────────┤
-                                                 ▼
+Browser ──vite proxy──▶ FastAPI ──▶ REST /api/* ──────────────────┐
+External MCP client ──▶ /mcp (Bearer JWT) ────────────────────────┤
+Genie ──▶ MCP ClientSession (app/agent/mcp_gateway.py) ──▶ /mcp ─┤
+                                                                   ▼
                               services/commerce.py  (ONE implementation)
                               ├─ services/trust.py     diet/allergen/ETA rules
                               ├─ services/ranking.py   Genie Match scoring
                               └─ models → PostgreSQL/SQLite
 ```
 
-Every surface calls the same service functions, so safety behaviour cannot drift between UI, API, agent and MCP.
+Genie and external clients share the exact MCP tool interface (same FastMCP server, same schemas, same
+authenticated user); REST is a thin second surface over the same services for the web UI. Safety behaviour
+therefore cannot drift between UI, API, agent and MCP.
 
 ## Environment setup
 
@@ -166,9 +209,7 @@ docker run --name twiggy-pg -e POSTGRES_PASSWORD=twiggy -e POSTGRES_DB=twiggy_ge
 (3,000 = 25/restaurant, `D0001`–`D3000`), `intents.json` (40 with `profile`/`expect`) and the official schema
 README. The ZIP was downloaded from the competition URL and checksum-verified
 (SHA-256 `c05d33d4d9099778d618b759b38c6c995690047e83b50cb12ba56ad35ce5c68f`); the importer validates and loads it
-verbatim. An earlier spec-generated dataset (seed `20261221`, `backend/scripts/generate_dataset.py`) is preserved
-under `dataset/generated_fallback/` for reference only — it is not the active dataset and is never presented as
-official. Restaurant descriptions are treated as untrusted data throughout (stored for display — including the
+verbatim. No sample or generated dataset is used anywhere in the project — `dataset/` contains only the judge-provided files listed above. Restaurant descriptions are treated as untrusted data throughout (stored for display — including the
 official prompt-injection examples — never interpreted).
 
 Import: `cd backend && python scripts/import_dataset.py` (idempotent; `--force` wipes and reloads).
@@ -246,6 +287,23 @@ start `uvicorn app.main:app --host 0.0.0.0 --port $PORT`), set `DATABASE_URL`, `
 **Single-process alternative:** `npm run build` in `frontend/`, then run the backend — FastAPI serves the built
 app and `/mcp` from one origin (handy for demos).
 
+**Exact manual steps (dashboard actions this repo cannot perform for you):**
+1. Create a PostgreSQL database (Neon or Supabase). **Choose a plan whose database does not expire or
+   auto-pause before the competition's required availability period ends** — several free tiers sleep/delete
+   after inactivity; verify the retention/pause policy on the provider page before relying on it.
+2. Copy the connection string; Render needs it as `postgresql+psycopg://…` (a plain `postgresql://` is also
+   accepted — the app normalises it).
+3. Render → New → Blueprint → pick this repo (uses `render.yaml`), or Web Service with root `backend/`.
+   Set `DATABASE_URL` (step 2), `JWT_SECRET` (long random string; Render can generate one), `MCP_RESOURCE_URL`
+   (your Render service URL), `CORS_ORIGINS` (your Vercel origin once known).
+4. Wait for the first deploy; confirm `GET https://<render-host>/api/health` → `{"status":"ok",…}`
+   (first boot creates tables and imports the 120/3,000 dataset automatically).
+5. Vercel → New Project → import repo, root directory `frontend/`, set `VITE_API_URL=https://<render-host>`,
+   deploy; confirm the site loads and login works against the Render backend.
+6. External check: connect any MCP client to `https://<render-host>/mcp` with a user Bearer token and list
+   tools — all eight must appear. (Until steps 1–6 are executed with real credentials, deployment status is
+   honestly **PARTIAL** in `MASTER_COMPLIANCE_REPORT.md` — configs verified, no public URL claimed.)
+
 ## Screenshots
 
 The UI is best seen live (`npm run dev` → http://localhost:5173): cream/burnt-orange/forest food-tech design,
@@ -269,8 +327,7 @@ twiggy-genie/
 ## Known limitations
 
 - The active dataset is the official twiggy_genie_v1 ZIP (downloaded and checksum-verified; schema per `dataset/README.md`).
-  An earlier spec-generated dataset is kept only at `dataset/generated_fallback/` for reference, and the pre-upgrade
-  generated-data SQLite DB was backed up to `backups/twiggy_generated_before_official_20261221.db` before re-import.
+  Only the judge-provided dataset is present in the project; earlier non-official data copies were removed.
 - Without an LLM key Genie uses a deterministic parser — robust on the evaluated intents, narrower on free-form phrasing than an LLM extractor (plug a key in to widen it; safety is unaffected either way).
 - Jain compatibility follows the official `jain_friendly` flag strictly (never inferred from the dish name);
   onion/garlic detail isn’t modelled per-dish.

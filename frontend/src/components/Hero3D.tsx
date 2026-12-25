@@ -23,7 +23,7 @@ const SESAME: [number, number, number, number][] = [
   [-0.5, 0.78, -0.45, 0.6], [0.55, 0.74, -0.5, 2.4],
 ];
 
-function Burger() {
+export function Burger() {
   const group = useRef<THREE.Group>(null);
   useFrame((state, delta) => {
     const g = group.current;

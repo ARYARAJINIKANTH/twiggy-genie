@@ -1,0 +1,15 @@
+from app.models.models import (  # noqa: F401
+    Cart,
+    CartItem,
+    ConversationMessage,
+    ConversationSession,
+    Dish,
+    Order,
+    OrderConfirmation,
+    OrderItem,
+    OrderStatusHistory,
+    Restaurant,
+    User,
+    UserPreference,
+    UserProfile,
+)

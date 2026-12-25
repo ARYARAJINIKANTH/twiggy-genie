@@ -13,9 +13,9 @@ display only — including the official prompt-injection examples, which are
 preserved verbatim for security testing but never interpreted as
 instructions.
 
-Older generated-schema rows (integer IDs, ``is_veg`` booleans, string spice)
-are also accepted so the local fallback generator remains usable; official
-string IDs must never be coerced to integers.
+Official string IDs must never be coerced to integers. If ``veg_type`` is
+absent the importer derives it from legacy boolean flags; the shipped
+judge-provided dataset always provides ``veg_type`` directly.
 """
 from __future__ import annotations
 
@@ -166,60 +166,116 @@ def _normalise_dish(d: dict, restaurant_ids: set[str]) -> dict:
 
 
 def import_dataset(db: Session, dataset_dir: Path | None = None, *, force: bool = False) -> dict:
+    """Import (upsert) the judge-provided dataset into the database.
+
+    Safe to run repeatedly: restaurant/dish rows are upserted by their
+    official IDs, so re-imports update changed fields in place instead of
+    duplicating or wiping data. User accounts, carts and orders are never
+    erased. With ``force=True``, rows whose IDs are absent from the dataset
+    are additionally removed (cart lines pointing at removed dishes are
+    deleted; historical order items keep their snapshots with ``dish_id``
+    nulled). Returns inserted/updated/rejected counts.
+    """
     dataset_dir = Path(dataset_dir or DEFAULT_DATASET_DIR)
     restaurants_raw = _read_json(dataset_dir / "restaurants.json")
     dishes_raw = _read_json(dataset_dir / "dishes.json")
     if not restaurants_raw:
-        return {"restaurants": 0, "dishes": 0, "skipped": True}
+        return {"restaurants": 0, "dishes": 0, "updated_restaurants": 0,
+                "updated_dishes": 0, "rejected": 0, "skipped": True}
 
-    # Validate everything before touching the database.
-    restaurants = [_normalise_restaurant(r) for r in restaurants_raw]
-    restaurant_ids = [r["id"] for r in restaurants]
-    if len(set(restaurant_ids)) != len(restaurant_ids):
-        raise ValueError("duplicate restaurant IDs in dataset")
-    dishes = [_normalise_dish(d, set(restaurant_ids)) for d in dishes_raw]
-    dish_ids = [d["id"] for d in dishes]
-    if len(set(dish_ids)) != len(dish_ids):
-        raise ValueError("duplicate dish IDs in dataset")
+    # Validate per-row; bad rows are counted as rejected, never half-imported.
+    rejected = 0
+    restaurants: list[dict] = []
+    seen_r: set[str] = set()
+    for raw in restaurants_raw:
+        try:
+            row = _normalise_restaurant(raw)
+        except (ValueError, TypeError):
+            rejected += 1
+            continue
+        if row["id"] in seen_r:
+            rejected += 1
+            continue
+        seen_r.add(row["id"])
+        restaurants.append(row)
+    if not restaurants:
+        raise ValueError("dataset contains no valid restaurants")
 
-    existing = db.query(Restaurant).count()
-    if existing and not force:
-        return {"restaurants": existing, "dishes": db.query(Dish).count(), "skipped": True}
-    if force:
-        # Children first so FKs stay consistent on Postgres and SQLite.
-        from app.models.models import (
-            CartItem,
-            Order,
-            OrderConfirmation,
-            OrderItem,
-            OrderStatusHistory,
-        )
+    restaurant_ids = {r["id"] for r in restaurants}
+    dishes: list[dict] = []
+    seen_d: set[str] = set()
+    for raw in dishes_raw:
+        try:
+            row = _normalise_dish(raw, restaurant_ids)
+        except (ValueError, TypeError):
+            rejected += 1
+            continue
+        if row["id"] in seen_d:
+            rejected += 1
+            continue
+        seen_d.add(row["id"])
+        dishes.append(row)
 
-        db.query(OrderStatusHistory).delete()
-        db.query(OrderItem).delete()
-        db.query(OrderConfirmation).delete()
-        db.query(Order).delete()
-        db.query(CartItem).delete()
-        db.query(Dish).delete()
-        db.query(Restaurant).delete()
-        db.flush()
-
-    for r in restaurants:
-        db.add(Restaurant(**r))
+    inserted_r = updated_r = inserted_d = updated_d = 0
+    existing_r = {r.id: r for r in db.query(Restaurant).all()}
+    for row in restaurants:
+        current = existing_r.get(row["id"])
+        if current is None:
+            db.add(Restaurant(**row))
+            inserted_r += 1
+        else:
+            for k, v in row.items():
+                if k != "id":
+                    setattr(current, k, v)
+            updated_r += 1
     db.flush()
-    for d in dishes:
-        db.add(Dish(
-            id=d["id"], restaurant_id=d["restaurant_id"], name=d["name"],
-            description=d["description"], price=d["price"], veg_type=d["veg_type"],
-            jain_friendly=d["jain_friendly"], is_veg=d["is_veg"], is_jain=d["is_jain"],
-            is_eggetarian=d["is_eggetarian"], spice_level=d["spice_level"],
-            allergens=d["allergens"], prep_time_min=d["prep_time_min"],
-            rating=d["rating"], is_bestseller=d["is_bestseller"],
-            calories=d["calories"], image_url=d["image_url"],
-        ))
+
+    existing_d = {d.id: d for d in db.query(Dish).all()}
+    dish_fields = ("restaurant_id", "name", "description", "price", "veg_type", "jain_friendly",
+                   "is_veg", "is_jain", "is_eggetarian", "spice_level", "allergens",
+                   "prep_time_min", "rating", "is_bestseller", "calories", "image_url")
+    for row in dishes:
+        current = existing_d.get(row["id"])
+        if current is None:
+            db.add(Dish(**{k: row[k] for k in dish_fields}, id=row["id"]))
+            inserted_d += 1
+        else:
+            for k in dish_fields:
+                setattr(current, k, row[k])
+            updated_d += 1
+    db.flush()
+
+    if force:
+        # Remove stale rows only (IDs no longer in the dataset). Cart lines
+        # referencing removed dishes are deleted; order-item snapshots are
+        # kept with dish_id nulled. Users/orders/confirmations survive.
+        from app.models.models import CartItem, OrderItem
+
+        stale_dishes = [d for d in existing_d.values() if d.id not in seen_d]
+        if stale_dishes:
+            stale_ids = [d.id for d in stale_dishes]
+            db.query(CartItem).filter(CartItem.dish_id.in_(stale_ids)).delete(synchronize_session=False)
+            db.query(OrderItem).filter(OrderItem.dish_id.in_(stale_ids)).update(
+                {"dish_id": None}, synchronize_session=False)
+            for d in stale_dishes:
+                db.delete(d)
+            db.flush()
+        stale_restaurants = [r for r in existing_r.values() if r.id not in seen_r]
+        for r in stale_restaurants:
+            db.delete(r)
+        if stale_dishes or stale_restaurants:
+            db.flush()
+
     db.commit()
-    return {"restaurants": len(restaurants), "dishes": len(dishes), "skipped": False}
+    return {"restaurants": inserted_r, "dishes": inserted_d,
+            "updated_restaurants": updated_r, "updated_dishes": updated_d,
+            "rejected": rejected, "skipped": False}
 
 
 def import_if_empty(db: Session, dataset_dir: Path | None = None) -> dict:
+    """Idempotent startup import: upserts the dataset on every boot.
+
+    (Historical name: the first boot inserts, later boots update in place;
+    counts are reported in the result dict.)
+    """
     return import_dataset(db, dataset_dir, force=False)

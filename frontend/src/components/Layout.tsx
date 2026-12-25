@@ -1,21 +1,23 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ChevronDown, FlaskConical, MapPin, Menu, ShoppingCart, Sparkles, User, X } from 'lucide-react';
+import { ChevronDown, FlaskConical, MapPin, Menu, Search, ShoppingCart, Sparkles, User, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
+import ThemeSwitcher from './ThemeSwitcher';
 
 export function Logo({ light = false }: { light?: boolean }) {
+  const { user } = useAuth();
   return (
-    <Link to="/" className="flex items-center gap-2.5 shrink-0" aria-label="Twiggy Genie home">
+    <Link to={user ? '/app' : '/'} className="flex items-center gap-2.5 shrink-0" aria-label="Twiggy Genie home">
       <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#153c32] text-[#ff6b35] shadow-md shadow-[#153c32]/20">
         <Sparkles className="h-5 w-5" strokeWidth={2.2} />
       </span>
       <span className="leading-none">
-        <span className={`block text-[17px] font-extrabold tracking-tight ${light ? 'text-white' : 'text-stone-900'}`}>
+        <span className={`block text-[17px] font-extrabold tracking-tight ${light ? 'text-white' : 'tg-ink'}`}>
           Twiggy<span className="text-[#ff6b35]">Genie</span>
         </span>
-        <span className={`mt-0.5 block text-[9px] font-bold uppercase tracking-[0.18em] ${light ? 'text-stone-300' : 'text-stone-500'}`}>
+        <span className={`mt-0.5 block text-[9px] font-bold uppercase tracking-[0.18em] ${light ? 'text-stone-300' : 'tg-muted'}`}>
           Intelligence behind every order
         </span>
       </span>
@@ -24,7 +26,7 @@ export function Logo({ light = false }: { light?: boolean }) {
 }
 
 const NAV = [
-  { to: '/', label: 'Home', end: true },
+  { to: '/app', label: 'Home', end: true },
   { to: '/explore', label: 'Explore', end: false },
   { to: '/genie', label: 'Genie AI', end: false },
   { to: '/orders', label: 'My Orders', end: false },
@@ -67,16 +69,16 @@ export default function Layout() {
     `rounded-full px-3.5 py-2 text-sm font-semibold transition-all duration-200 ${
       isActive
         ? 'bg-[#153c32] text-white shadow-md shadow-[#153c32]/25'
-        : 'text-stone-700 hover:bg-[#f4ebdd] hover:text-[#153c32]'
+        : 'tg-ink2 hover:bg-[var(--bg-soft)] hover:text-[#153c32]'
     }`;
 
   const cartCount = cart?.item_count ?? 0;
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#fff9f0]">
+    <div className="flex min-h-screen flex-col tg-bg">
       {/* ------------ floating header ------------ */}
       <header className="sticky top-0 z-40 px-3 pt-3 sm:px-5">
-        <div className="glass mx-auto flex h-[64px] max-w-7xl items-center gap-3 rounded-[20px] border border-white/70 px-3 shadow-[0_10px_36px_-14px_rgba(21,60,50,0.35)] ring-1 ring-stone-900/5 sm:px-4">
+        <div className="glass mx-auto flex h-[64px] max-w-7xl items-center gap-3 rounded-[20px] border border-white/70 px-3 shadow-[0_10px_36px_-14px_rgba(21,60,50,0.35)] ring-1 ring-[var(--border)] sm:px-4">
           <Logo />
 
           <div className="relative ml-1 hidden lg:block">
@@ -84,7 +86,7 @@ export default function Layout() {
             <select
               value={city}
               onChange={(e) => pickCity(e.target.value)}
-              className="appearance-none rounded-full border border-stone-200 bg-white/80 py-2 pl-8 pr-8 text-sm font-semibold text-stone-800 outline-none transition hover:border-[#ff6b35]/60 focus:border-[#ff6b35]"
+              className="appearance-none rounded-full border tg-border tg-surface80 py-2 pl-8 pr-8 text-sm font-semibold tg-ink outline-none transition hover:border-[#ff6b35]/60 focus:border-[#ff6b35]"
               aria-label="Delivery city"
             >
               {(cities.length ? cities : ['Chennai', 'Coimbatore', 'Bengaluru', 'Mumbai', 'Delhi', 'Hyderabad']).map((c) => (
@@ -93,7 +95,7 @@ export default function Layout() {
                 </option>
               ))}
             </select>
-            <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-500" />
+            <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 tg-muted" />
           </div>
 
           <nav className="ml-auto hidden items-center gap-1 md:flex" aria-label="Primary">
@@ -114,7 +116,7 @@ export default function Layout() {
             <motion.button
               whileTap={{ scale: 0.92 }}
               onClick={() => navigate('/cart')}
-              className="relative flex h-10 w-10 items-center justify-center rounded-full border border-stone-200 bg-white text-stone-800 shadow-sm transition hover:border-[#ff6b35] hover:text-[#e4572e]"
+              className="relative flex h-10 w-10 items-center justify-center rounded-full border tg-border tg-surface tg-ink shadow-sm transition hover:border-[#ff6b35] hover:text-[var(--brand-dark)]"
               aria-label={`Cart, ${cartCount} item${cartCount === 1 ? '' : 's'}`}
             >
               <ShoppingCart className="h-5 w-5" />
@@ -134,17 +136,28 @@ export default function Layout() {
               </AnimatePresence>
             </motion.button>
 
+            <Link
+              to="/explore"
+              className="tg-surface tg-border tg-ink2 hidden h-10 w-10 items-center justify-center rounded-full border shadow-sm transition hover:border-[#ff6b35] hover:text-[var(--brand-dark)] sm:flex"
+              aria-label="Search restaurants and dishes"
+              title="Search"
+            >
+              <Search className="h-5 w-5" />
+            </Link>
+
+            <ThemeSwitcher compact />
+
             {user ? (
               <div className="relative">
                 <button
                   onClick={() => setUserMenu((v) => !v)}
-                  className="flex h-10 items-center gap-2 rounded-full border border-stone-200 bg-white pl-3 pr-2.5 text-sm font-semibold text-stone-800 shadow-sm transition hover:border-[#ff6b35]/70"
+                  className="flex h-10 items-center gap-2 rounded-full border tg-border tg-surface pl-3 pr-2.5 text-sm font-semibold tg-ink shadow-sm transition hover:border-[#ff6b35]/70"
                   aria-haspopup="menu"
                   aria-expanded={userMenu}
                 >
                   <User className="h-4 w-4 text-[#153c32]" />
                   <span className="hidden max-w-24 truncate sm:block">{user.name || 'Account'}</span>
-                  <ChevronDown className="h-4 w-4 text-stone-500" />
+                  <ChevronDown className="h-4 w-4 tg-muted" />
                 </button>
                 <AnimatePresence>
                   {userMenu && (
@@ -153,18 +166,18 @@ export default function Layout() {
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       exit={{ opacity: 0, y: 4, scale: 0.98 }}
                       transition={{ duration: 0.18 }}
-                      className="absolute right-0 top-12 w-56 rounded-2xl border border-stone-200 bg-white p-2 shadow-2xl"
+                      className="absolute right-0 top-12 w-56 rounded-2xl border tg-border tg-surface p-2 shadow-2xl"
                       role="menu"
                     >
                       <div className="px-3 py-2">
-                        <p className="truncate text-sm font-bold text-stone-900">{user.name}</p>
-                        <p className="truncate text-xs text-stone-500">{user.email}</p>
+                        <p className="truncate text-sm font-bold tg-ink">{user.name}</p>
+                        <p className="truncate text-xs tg-muted">{user.email}</p>
                         <p className="mt-1 text-xs font-semibold capitalize text-[#153c32]">
                           {user.diet} · budget ₹{user.default_budget}
                         </p>
                       </div>
                       <button
-                        className="block w-full rounded-xl px-3 py-2 text-left text-sm font-semibold text-stone-700 transition hover:bg-[#f4ebdd]"
+                        className="block w-full rounded-xl px-3 py-2 text-left text-sm font-semibold tg-ink2 transition hover:bg-[var(--bg-soft)]"
                         onClick={() => {
                           setUserMenu(false);
                           navigate('/profile');
@@ -173,7 +186,7 @@ export default function Layout() {
                         My profile &amp; safety
                       </button>
                       <button
-                        className="block w-full rounded-xl px-3 py-2 text-left text-sm font-semibold text-stone-700 transition hover:bg-[#f4ebdd]"
+                        className="block w-full rounded-xl px-3 py-2 text-left text-sm font-semibold tg-ink2 transition hover:bg-[var(--bg-soft)]"
                         onClick={() => {
                           setUserMenu(false);
                           navigate('/orders');
@@ -206,7 +219,7 @@ export default function Layout() {
             )}
 
             <button
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-stone-200 bg-white shadow-sm md:hidden"
+              className="flex h-10 w-10 items-center justify-center rounded-full border tg-border tg-surface shadow-sm md:hidden"
               onClick={() => setMobileOpen((v) => !v)}
               aria-label="Menu"
               aria-expanded={mobileOpen}
@@ -223,12 +236,12 @@ export default function Layout() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
               transition={{ duration: 0.22 }}
-              className="glass mx-auto mt-2 max-w-7xl rounded-[20px] border border-white/70 p-3 shadow-xl ring-1 ring-stone-900/5 md:hidden"
+              className="glass mx-auto mt-2 max-w-7xl rounded-[20px] border border-white/70 p-3 shadow-xl ring-1 ring-[var(--border)] md:hidden"
               aria-label="Mobile"
             >
               <div className="grid grid-cols-2 gap-2">
                 {[
-                  ['/', 'Home'],
+                  ['/app', 'Home'],
                   ['/explore', 'Explore'],
                   ['/genie', 'Genie AI'],
                   ['/orders', 'My Orders'],
@@ -239,11 +252,11 @@ export default function Layout() {
                   <NavLink
                     key={label}
                     to={to}
-                    end={to === '/'}
+                    end={to === '/app'}
                     onClick={() => setMobileOpen(false)}
                     className={({ isActive }) =>
                       `rounded-xl px-4 py-3 text-sm font-bold transition ${
-                        isActive ? 'bg-[#153c32] text-white' : 'bg-white/80 text-stone-800 hover:bg-[#f4ebdd]'
+                        isActive ? 'bg-[#153c32] text-white' : 'tg-surface80 tg-ink hover:bg-[var(--bg-soft)]'
                       }`
                     }
                   >
@@ -251,12 +264,16 @@ export default function Layout() {
                   </NavLink>
                 ))}
               </div>
-              <label className="mt-3 block text-xs font-bold uppercase tracking-wide text-stone-500">
+              <div className="mt-3 flex items-center justify-between rounded-xl tg-chip px-4 py-3">
+                <span className="text-xs font-extrabold uppercase tracking-wide tg-muted">Appearance</span>
+                <ThemeSwitcher />
+              </div>
+              <label className="mt-3 block text-xs font-bold uppercase tracking-wide tg-muted">
                 Delivery city
                 <select
                   value={city}
                   onChange={(e) => pickCity(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-sm font-semibold"
+                  className="mt-1 w-full rounded-xl border tg-border tg-surface px-3 py-2.5 text-sm font-semibold"
                 >
                   {(cities.length ? cities : ['Chennai', 'Coimbatore', 'Bengaluru', 'Mumbai', 'Delhi', 'Hyderabad']).map((c) => (
                     <option key={c} value={c}>
@@ -284,7 +301,7 @@ export default function Layout() {
               Good food. Great mood. An intelligent food commerce platform where dietary safety, allergens and
               budgets are enforced by backend code — not just promised by AI.
             </p>
-            <p className="mt-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-bold text-amber-100">
+            <p className="mt-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-[color-mix(in_srgb,var(--surface)_5%,transparent)] px-3 py-1.5 text-xs font-bold text-amber-100">
               <Sparkles className="h-3.5 w-3.5 text-[#ff6b35]" /> FastAPI · MCP · Trust Engine
             </p>
           </div>
