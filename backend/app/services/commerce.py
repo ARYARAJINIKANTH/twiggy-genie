@@ -690,19 +690,40 @@ def place_order(db: Session, user: User, confirmation_id: str, additional_confir
     return serialize_order(db, user, order)
 
 
+
 def _record_preferences(db: Session, user: User, restaurant: Restaurant, dishes: list[Dish]) -> None:
-    def bump(key: str, subkey: str):
-        row = db.query(UserPreference).filter(UserPreference.user_id == user.id, UserPreference.key == key).first()
+    from collections import Counter
+
+    counts = {
+        "favourite_cuisines": Counter([restaurant.cuisine]),
+        "favourite_dishes": Counter(d.name for d in dishes),
+    }
+
+    for key, additions in counts.items():
+        row = (
+            db.query(UserPreference)
+            .filter(
+                UserPreference.user_id == user.id,
+                UserPreference.key == key
+            )
+            .with_for_update()
+            .first()
+        )
+
         value = dict(row.value or {}) if row else {}
-        value[subkey] = int(value.get(subkey, 0)) + 1
+
+        for name, count in additions.items():
+            value[name] = int(value.get(name, 0)) + count
+
         if row is None:
-            db.add(UserPreference(user_id=user.id, key=key, value=value))
+            db.add(UserPreference(
+                user_id=user.id,
+                key=key,
+                value=value
+            ))
         else:
             row.value = value
 
-    bump("favourite_cuisines", restaurant.cuisine)
-    for d in dishes:
-        bump("favourite_dishes", d.name)
 
 
 # ---------------------------------------------------------------- orders / lifecycle
