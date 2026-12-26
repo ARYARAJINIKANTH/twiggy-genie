@@ -124,7 +124,7 @@ transport was additionally smoke-verified end-to-end (search → preview → YES
 | Allergen violations | **0** |
 | Budget violations | **0** |
 | Avg. tool calls / intent | 22.52 (each candidate restaurant's menu is fetched via the MCP `get_menu` tool) |
-| Avg. latency / intent | 1,135 ms (includes fresh eval-user token issuance per intent; live server, MCP-backed Genie) |
+| Avg. latency / intent | 940 ms (includes fresh eval-user token issuance per intent; live server, MCP-backed Genie) |
 | Avg. MCP / internal calls | 21.68 external-MCP tool calls + 0.85 internal agent operations per intent (trace-tagged, not estimated) |
 | DB-state verification | Every intent re-reads `/api/orders` + `/api/cart` from the database afterwards: 0 orders persisted (no auto-place), carts match responses |
 | Confirmation behaviour | 0 auto-placed orders; every food request ended in a pending preview or an explicit question |
@@ -147,10 +147,10 @@ peanut-free alternatives and places nothing. Intent #5 (10 paneer biryanis, prof
 >₹2,000 preview that demands the second confirmation.
 Full machine-readable output: [`evals/results.json`](evals/results.json).
 
-Automated tests: **28 passed** (`cd backend && python -m pytest tests/ -q`) — auth, isolation, diet/allergen/budget
+Automated tests: **29 passed** (`cd backend && python -m pytest tests/ -q`) — auth, isolation, diet/allergen/budget
 filtering, closed-restaurant rejection, cart CRUD, confirmation lifecycle (invalid/expired/reused/cart-changed/
 other-user/high-value), expired/invalid JWT rejection on REST **and** MCP, atomic concurrent double-placement
-(exactly one order), importer idempotency, chat-trace
+(exactly one order), importer idempotency, N+1 query-count regression guard, chat-trace
 MCP-transport tagging, order lifecycle + cancellation, prompt-injection resistance, multi-turn agent, and a real
 MCP-over-HTTP end-to-end test against a spawned uvicorn server. Dataset parity audit:
 `cd backend && python scripts/verify_dataset.py`.
@@ -275,6 +275,11 @@ TWIGGY_BASE_URL=http://localhost:8000 python evals/run_evals.py   # eval against
 ```
 
 ## Deployment
+
+**Live deployment:** Frontend on Vercel (your project URL) · Backend: https://twiggy-genie-q8uu.onrender.com ·
+MCP endpoint: `https://twiggy-genie-q8uu.onrender.com/mcp` (Bearer JWT) · Database: Neon PostgreSQL.
+Note: the Render free tier sleeps when idle — the first request after ~15 min idle takes ~30s to wake
+(the app now pings `/api/health` on load and retries reads through the wake-up).
 
 **Backend → Render:** create Postgres (Neon/Supabase), import [`render.yaml`](render.yaml) (or create a Web Service
 manually: root `backend`, build `pip install -r requirements.txt`,

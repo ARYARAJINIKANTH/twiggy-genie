@@ -10,7 +10,7 @@
   "avg_tool_calls": 22.52,
   "avg_mcp_calls": 21.68,
   "avg_internal_calls": 0.85,
-  "avg_latency_ms": 1135.2,
+  "avg_latency_ms": 939.9,
   "estimated_api_cost_usd": 0.0,
   "results": [
     {
@@ -75,7 +75,7 @@
         "view_cart",
         "preview_order"
       ],
-      "latency_ms": 1160.7,
+      "latency_ms": 997.8,
       "top_recommendation": {
         "id": "D2707",
         "name": "Pani Puri (Regular)",
@@ -150,7 +150,7 @@
         "view_cart",
         "preview_order"
       ],
-      "latency_ms": 995.8,
+      "latency_ms": 947.6,
       "top_recommendation": {
         "id": "D2439",
         "name": "Medu Vada (Special)",
@@ -251,7 +251,7 @@
         "search_dishes",
         "view_cart"
       ],
-      "latency_ms": 1436.8,
+      "latency_ms": 1369.5,
       "top_recommendation": {
         "id": "D1192",
         "name": "Fish Fry (Special)",
@@ -316,7 +316,7 @@
         "get_menu",
         "search_dishes"
       ],
-      "latency_ms": 618.4,
+      "latency_ms": 641.8,
       "top_recommendation": {
         "id": "D0522",
         "name": "Pav Bhaji (Regular)",
@@ -392,7 +392,7 @@
         "view_cart",
         "preview_order"
       ],
-      "latency_ms": 883.0,
+      "latency_ms": 863.0,
       "top_recommendation": {
         "id": "D2684",
         "name": "Paneer Biryani (Combo)",
@@ -514,7 +514,7 @@
         "search_dishes",
         "view_cart"
       ],
-      "latency_ms": 2515.2,
+      "latency_ms": 2029.8,
       "top_recommendation": {
         "id": "D0769",
         "name": "Rasmalai (Large)",
@@ -594,7 +594,7 @@
         "view_cart",
         "preview_order"
       ],
-      "latency_ms": 864.7,
+      "latency_ms": 869.3,
       "top_recommendation": {
         "id": "D2718",
         "name": "Dabeli (Large)",
@@ -664,7 +664,7 @@
         "view_cart",
         "preview_order"
       ],
-      "latency_ms": 821.0,
+      "latency_ms": 845.2,
       "top_recommendation": {
         "id": "D1678",
         "name": "Hyderabadi Chicken Biryani",
@@ -777,7 +777,7 @@
         "search_dishes",
         "view_cart"
       ],
-      "latency_ms": 2511.1,
+      "latency_ms": 1764.1,
       "top_recommendation": {
         "id": "D2766",
         "name": "Fruit Custard (Large)",
@@ -859,7 +859,7 @@
         "search_dishes",
         "view_cart"
       ],
-      "latency_ms": 976.1,
+      "latency_ms": 868.7,
       "top_recommendation": {
         "id": "D0238",
         "name": "Idli Sambar (Combo)",
@@ -924,7 +924,7 @@
         "get_menu",
         "search_dishes"
       ],
-      "latency_ms": 649.4,
+      "latency_ms": 560.7,
       "top_recommendation": {
         "id": "D1917",
         "name": "Pav Bhaji (Special)",
@@ -989,7 +989,7 @@
         "trust_engine",
         "view_cart"
       ],
-      "latency_ms": 560.2,
+      "latency_ms": 556.5,
       "top_recommendation": {
         "id": "D2989",
         "name": "Schezwan Fried Rice (Combo)",
@@ -1058,7 +1058,7 @@
         "view_cart",
         "preview_order"
       ],
-      "latency_ms": 649.5,
+      "latency_ms": 716.0,
       "top_recommendation": {
         "id": "D1354",
         "name": "Fruit Custard",
@@ -1139,7 +1139,7 @@
         "view_cart",
         "preview_order"
       ],
-      "latency_ms": 1064.8,
+      "latency_ms": 1220.5,
       "top_recommendation": {
         "id": "D1228",
         "name": "Pani Puri",
@@ -1215,7 +1215,7 @@
         "view_cart",
         "preview_order"
       ],
-      "latency_ms": 1135.2,
+      "latency_ms": 1101.7,
       "top_recommendation": {
         "id": "D2697",
         "name": "Hyderabadi Chicken Biryani (Large)",
@@ -1334,7 +1334,7 @@
         "search_dishes",
         "view_cart"
       ],
-      "latency_ms": 2559.3,
+      "latency_ms": 1731.1,
       "top_recommendation": {
         "id": "D0831",
         "name": "Idli Sambar",
@@ -1414,7 +1414,7 @@
         "search_dishes",
         "view_cart"
       ],
-      "latency_ms": 1111.0,
+      "latency_ms": 991.9,
       "top_recommendation": {
         "id": "D1917",
         "name": "Pav Bhaji (Special)",
@@ -1482,7 +1482,7 @@
         "get_menu",
         "search_dishes"
       ],
-      "latency_ms": 561.2,
+      "latency_ms": 537.9,
       "top_recommendation": {
         "id": "D1479",
         "name": "Paneer Biryani",
@@ -1549,7 +1549,7 @@
         "trust_engine",
         "view_cart"
       ],
-      "latency_ms": 509.6,
+      "latency_ms": 433.6,
       "top_recommendation": {
         "id": "D0465",
         "name": "Veg Hakka Noodles (Combo)",
@@ -1627,7 +1627,7 @@
         "view_cart",
         "preview_order"
       ],
-      "latency_ms": 1060.2,
+      "latency_ms": 1057.7,
       "top_recommendation": {
         "id": "D1165",
         "name": "Gulab Jamun (Combo)",
@@ -1709,7 +1709,7 @@
         "view_cart",
         "preview_order"
       ],
-      "latency_ms": 1125.4,
+      "latency_ms": 908.2,
       "top_recommendation": {
         "id": "D0505",
         "name": "Vada Pav",
@@ -1779,7 +1779,7 @@
         "view_cart",
         "preview_order"
       ],
-      "latency_ms": 831.9,
+      "latency_ms": 857.1,
       "top_recommendation": {
         "id": "D2490",
         "name": "Hyderabadi Chicken Biryani (Large)",
@@ -1898,7 +1898,7 @@
         "search_dishes",
         "view_cart"
       ],
-      "latency_ms": 2828.0,
+      "latency_ms": 2028.2,
       "top_recommendation": {
         "id": "D0573",
         "name": "Rasmalai (Large)",
@@ -1981,7 +1981,7 @@
         "search_dishes",
         "view_cart"
       ],
-      "latency_ms": 960.9,
+      "latency_ms": 811.2,
       "top_recommendation": {
         "id": "D1479",
         "name": "Paneer Biryani",
@@ -2049,7 +2049,7 @@
         "get_menu",
         "search_dishes"
       ],
-      "latency_ms": 588.5,
+      "latency_ms": 522.9,
       "top_recommendation": {
         "id": "D2718",
         "name": "Dabeli (Large)",
@@ -2114,7 +2114,7 @@
         "trust_engine",
         "view_cart"
       ],
-      "latency_ms": 435.2,
+      "latency_ms": 377.7,
       "top_recommendation": {
         "id": "D2279",
         "name": "Chilli Paneer",
@@ -2185,7 +2185,7 @@
         "view_cart",
         "preview_order"
       ],
-      "latency_ms": 844.5,
+      "latency_ms": 716.5,
       "top_recommendation": {
         "id": "D2759",
         "name": "Fruit Custard (Large)",
@@ -2266,7 +2266,7 @@
         "view_cart",
         "preview_order"
       ],
-      "latency_ms": 1017.7,
+      "latency_ms": 859.3,
       "top_recommendation": {
         "id": "D0084",
         "name": "Veg Dum Biryani (Special)",
@@ -2342,7 +2342,7 @@
         "view_cart",
         "preview_order"
       ],
-      "latency_ms": 1208.2,
+      "latency_ms": 979.4,
       "top_recommendation": {
         "id": "D2697",
         "name": "Hyderabadi Chicken Biryani (Large)",
@@ -2458,7 +2458,7 @@
         "search_dishes",
         "view_cart"
       ],
-      "latency_ms": 2664.9,
+      "latency_ms": 1614.1,
       "top_recommendation": {
         "id": "D2532",
         "name": "Sprouts Chaat (Regular)",
@@ -2538,7 +2538,7 @@
         "search_dishes",
         "view_cart"
       ],
-      "latency_ms": 1039.4,
+      "latency_ms": 758.4,
       "top_recommendation": {
         "id": "D2718",
         "name": "Dabeli (Large)",
@@ -2606,7 +2606,7 @@
         "get_menu",
         "search_dishes"
       ],
-      "latency_ms": 646.7,
+      "latency_ms": 538.5,
       "top_recommendation": {
         "id": "D1228",
         "name": "Pani Puri",
@@ -2673,7 +2673,7 @@
         "trust_engine",
         "view_cart"
       ],
-      "latency_ms": 554.8,
+      "latency_ms": 508.2,
       "top_recommendation": {
         "id": "D0069",
         "name": "Kung Pao Chicken (Special)",
@@ -2751,7 +2751,7 @@
         "view_cart",
         "preview_order"
       ],
-      "latency_ms": 982.4,
+      "latency_ms": 808.7,
       "top_recommendation": {
         "id": "D1165",
         "name": "Gulab Jamun (Combo)",
@@ -2833,7 +2833,7 @@
         "view_cart",
         "preview_order"
       ],
-      "latency_ms": 1051.8,
+      "latency_ms": 951.0,
       "top_recommendation": {
         "id": "D0121",
         "name": "Vada Pav (Special)",
@@ -2904,7 +2904,7 @@
         "view_cart",
         "preview_order"
       ],
-      "latency_ms": 752.1,
+      "latency_ms": 680.5,
       "top_recommendation": {
         "id": "D2697",
         "name": "Hyderabadi Chicken Biryani (Large)",
@@ -3023,7 +3023,7 @@
         "search_dishes",
         "view_cart"
       ],
-      "latency_ms": 2696.6,
+      "latency_ms": 1746.6,
       "top_recommendation": {
         "id": "D0769",
         "name": "Rasmalai (Large)",
@@ -3106,7 +3106,7 @@
         "search_dishes",
         "view_cart"
       ],
-      "latency_ms": 1195.9,
+      "latency_ms": 746.3,
       "top_recommendation": {
         "id": "D1228",
         "name": "Pani Puri",
@@ -3173,7 +3173,7 @@
         "get_menu",
         "search_dishes"
       ],
-      "latency_ms": 620.8,
+      "latency_ms": 489.8,
       "top_recommendation": {
         "id": "D0522",
         "name": "Pav Bhaji (Regular)",
@@ -3248,7 +3248,7 @@
         "trust_engine",
         "view_cart"
       ],
-      "latency_ms": 720.9,
+      "latency_ms": 590.8,
       "top_recommendation": {
         "id": "D1466",
         "name": "Veg Hakka Noodles (Combo)",

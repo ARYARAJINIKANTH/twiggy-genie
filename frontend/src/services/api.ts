@@ -163,26 +163,68 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const token = getToken();
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-    ...(options.headers as Record<string, string> | undefined),
-  };
-  if (token) headers.Authorization = `Bearer ${token}`;
-  const res = await fetch(`${BASE}${path}`, { ...options, headers });
-  const text = await res.text();
-  let data: unknown = null;
-  try {
-    data = JSON.parse(text);
-  } catch {
-    data = text;
-  }
-  if (!res.ok) {
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Fire-and-forget backend wake-up. The production backend runs on a
+ * free-tier host that sleeps when idle; the first request after idle gets
+ * a 502 while the instance boots (~30s). Pinging /api/health as soon as
+ * the app loads starts that boot immediately instead of failing the
+ * user's first real action.
+ */
+export function wakeBackend(): void {
+  fetch(`${BASE}/api/health`).catch(() => undefined);
+}
+
+async function request<T>(path: string, options: RequestInit = {}, opts?: { transientRetry?: boolean }): Promise<T> {
+  const method = (options.method || 'GET').toUpperCase();
+  // Reads retry through cold-start 502s. Order placement may retry ONCE on
+  // a transient failure only opts-in: the confirmation ID is single-use and
+  // consumed atomically server-side, so a retry can never double-order —
+  // worst case it is rejected as already-used, which the UI explains.
+  const maxRetries = opts?.transientRetry ? 1 : method === 'GET' || method === 'HEAD' ? 2 : 0;
+  const backoff = [700, 1800];
+  let lastError: unknown = null;
+
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    if (attempt > 0) await sleep(backoff[attempt - 1] ?? 1200);
+    const token = getToken();
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      ...(options.headers as Record<string, string> | undefined),
+    };
+    if (token) headers.Authorization = `Bearer ${token}`;
+
+    let res: Response;
+    try {
+      res = await fetch(`${BASE}${path}`, { ...options, headers });
+    } catch (err) {
+      lastError = err; // network-level failure (incl. connection reset while the server wakes)
+      continue;
+    }
+    const text = await res.text();
+    let data: unknown = null;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = text;
+    }
+    if (res.ok) return data as T;
+
+    const transient = res.status === 502 || res.status === 503 || res.status === 504;
+    if (transient && attempt < maxRetries) {
+      lastError = new ApiError('SERVER_WAKING', res.status, 'SERVER_WAKING');
+      continue;
+    }
     const err = data as { detail?: string; code?: string };
+    if (transient) {
+      throw new ApiError(
+        'The kitchen is waking up (server cold start can take ~30s). Please wait a moment and try again.',
+        res.status, 'SERVER_WAKING');
+    }
     throw new ApiError(err?.detail || `Request failed (${res.status})`, res.status, err?.code);
   }
-  return data as T;
+  throw new ApiError('Network error — please check your connection and try again.', 0, 'NETWORK_ERROR');
 }
 
 const qs = (params: Record<string, string | number | boolean | undefined | null>) => {
@@ -227,7 +269,7 @@ export const api = {
   clearCart: () => request<Cart>('/api/cart', { method: 'DELETE' }),
   previewOrder: () => request<Record<string, unknown>>('/api/orders/preview', { method: 'POST', body: JSON.stringify({}) }),
   placeOrder: (confirmation_id: string, additional_confirmation = false) =>
-    request<Order>('/api/orders/place', { method: 'POST', body: JSON.stringify({ confirmation_id, additional_confirmation }) }),
+    request<Order>('/api/orders/place', { method: 'POST', body: JSON.stringify({ confirmation_id, additional_confirmation }) }, { transientRetry: true }),
   orders: () => request<{ orders: Order[]; count: number }>('/api/orders'),
   order: (id: number) => request<Order>(`/api/orders/${id}`),
   cancelOrder: (id: number) => request<Order>(`/api/orders/${id}/cancel`, { method: 'POST', body: JSON.stringify({}) }),

@@ -19,7 +19,7 @@
 
 /* =====================================================================
    THEME TOKENS — one central source of truth.
-   Light (default) / Dark / Liquid Glass.
+   Light Premium (default) / Dark Premium / Liquid Glass.
    Components consume the .tg-* utilities below; switching themes only
    changes these variables (set via <html data-theme> by ThemeContext).
    ===================================================================== */
@@ -111,6 +111,10 @@ html[data-theme="glass"] {
   --card-shadow: 0 8px 30px -12px rgba(21, 60, 50, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.65);
   --card-shadow-lg: 0 18px 48px -16px rgba(21, 60, 50, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.75);
 }
+
+/* Mobile safety: never allow horizontal page scroll (breaks sticky headers
+   and makes pages look shifted on phones). `clip` keeps sticky working. */
+html, body { overflow-x: clip; }
 
 html {
   scroll-behavior: smooth;

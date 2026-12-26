@@ -4,8 +4,8 @@ import { Check, ChevronDown, Moon, Sparkles, Sun } from 'lucide-react';
 import { useTheme, type ThemeName } from '../context/ThemeContext';
 
 const OPTIONS: { value: ThemeName; label: string; hint: string; icon: typeof Sun; swatch: string }[] = [
-  { value: 'light', label: 'Light', hint: 'Warm ivory & forest', icon: Sun, swatch: 'linear-gradient(135deg,#fff9f0 55%,#ff6b35 55%)' },
-  { value: 'dark', label: 'Dark', hint: 'Charcoal & warm glow', icon: Moon, swatch: 'linear-gradient(135deg,#221e1a 55%,#ff7d49 55%)' },
+  { value: 'light', label: 'Light Premium', hint: 'Warm ivory & forest', icon: Sun, swatch: 'linear-gradient(135deg,#fff9f0 55%,#ff6b35 55%)' },
+  { value: 'dark', label: 'Dark Premium', hint: 'Charcoal & warm glow', icon: Moon, swatch: 'linear-gradient(135deg,#221e1a 55%,#ff7d49 55%)' },
   { value: 'glass', label: 'Liquid Glass', hint: 'Frosted translucent', icon: Sparkles, swatch: 'linear-gradient(135deg,#fdf7ec 30%,#ffd9c2 60%,#b9d6c3 100%)' },
 ];
 

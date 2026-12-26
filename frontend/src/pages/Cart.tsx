@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, Clock, Minus, Plus, ShieldCheck, ShoppingCart, Trash2, Wallet } from 'lucide-react';
 import { api, ApiError, rs } from '../services/api';
@@ -81,19 +81,49 @@ export default function CartPage() {
     }
   };
 
+  const placingRef = useRef(false);
   const place = async () => {
-    if (!preview) return;
+    // Re-entry guard: busy state alone updates async, so a fast double-tap
+    // could otherwise send two place requests. The ref blocks the second.
+    if (!preview || placingRef.current) return;
+    placingRef.current = true;
     setError('');
     setBusy(true);
     try {
       const order = await api.placeOrder(preview.confirmation_id, additional);
       setPlacedId(order.id);
       setPreview(null);
+      setAdditional(false);
       await refreshCart();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not place the order.');
-      setPreview(null);
+      const e = err instanceof ApiError ? err : null;
+      const transient = !e || e.code === 'NETWORK_ERROR' || e.code === 'SERVER_WAKING' || e.status >= 502;
+      if (transient) {
+        // Cold start / flaky network: the confirmation is still valid —
+        // keep the preview so the user can simply tap again.
+        setError(
+          (e?.message || 'Network error. ') +
+          ' Your preview is still valid — please tap “Confirm & place order” again.');
+      } else if (e?.code === 'CONFIRMATION_REUSED') {
+        setError('This confirmation was already used, so the order may already be placed. Please check your Orders page before ordering again.');
+        setPreview(null);
+        await refreshCart();
+      } else if (e?.status === 410 || e?.code === 'CONFIRMATION_EXPIRED') {
+        setError('That preview had expired, so nothing was charged. Here is a fresh preview — review it and confirm again.');
+        setPreview(null);
+        try {
+          setPreview((await api.previewOrder()) as unknown as Preview);
+        } catch {
+          /* cart may now be empty; the preview button will handle it */
+        }
+      } else {
+        // Real backend rejection (invalid confirmation, safety, closed
+        // restaurant…): show the server's actual message, drop the stale preview.
+        setError(e?.message || 'Could not place the order.');
+        setPreview(null);
+      }
     } finally {
+      placingRef.current = false;
       setBusy(false);
     }
   };
@@ -161,11 +191,11 @@ export default function CartPage() {
                     </p>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <button onClick={() => changeQty(item.id, item.quantity - 1)} className="flex h-8 w-8 items-center justify-center rounded-full border tg-borders transition hover:border-[#ff6b35] hover:text-[var(--brand-dark)] active:scale-90" aria-label="Decrease">
+                    <button onClick={() => changeQty(item.id, item.quantity - 1)} className="flex h-10 w-10 items-center justify-center rounded-full border tg-borders transition hover:border-[#ff6b35] hover:text-[var(--brand-dark)] active:scale-90" aria-label="Decrease">
                       <Minus className="h-4 w-4" />
                     </button>
                     <span className="w-7 text-center text-sm font-extrabold">{item.quantity}</span>
-                    <button onClick={() => changeQty(item.id, item.quantity + 1)} className="flex h-8 w-8 items-center justify-center rounded-full border tg-borders transition hover:border-[#ff6b35] hover:text-[var(--brand-dark)] active:scale-90" aria-label="Increase">
+                    <button onClick={() => changeQty(item.id, item.quantity + 1)} className="flex h-10 w-10 items-center justify-center rounded-full border tg-borders transition hover:border-[#ff6b35] hover:text-[var(--brand-dark)] active:scale-90" aria-label="Increase">
                       <Plus className="h-4 w-4" />
                     </button>
                   </div>

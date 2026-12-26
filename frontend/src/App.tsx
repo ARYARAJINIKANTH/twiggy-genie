@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { wakeBackend } from './services/api';
+import { useEffect, type ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import Layout from './components/Layout';
 import Welcome from './pages/Welcome';
@@ -43,6 +44,9 @@ function RequireAuth({ children }: { children: ReactNode }) {
 }
 
 export default function App() {
+  // Wake a sleeping free-tier backend immediately so first actions don't hit a 502.
+  useEffect(() => { wakeBackend(); }, []);
+
   return (
     <Routes>
       <Route path="/" element={<RootGate />} />

@@ -95,7 +95,7 @@ export default function AuthPage() {
   };
 
   const inputCls = (bad?: string) =>
-    `tg-surface w-full rounded-xl border px-3.5 py-3 text-[15px] font-medium tg-ink shadow-sm outline-none transition focus:border-[#ff6b35] focus:shadow-[0_0_0_4px_rgba(255,107,53,0.15)] ${
+    `tg-surface w-full rounded-xl border px-3.5 py-3 text-base sm:text-[15px] font-medium tg-ink shadow-sm outline-none transition focus:border-[#ff6b35] focus:shadow-[0_0_0_4px_rgba(255,107,53,0.15)] ${
       bad ? 'border-red-400' : 'tg-border'
     }`;
   const labelCls = 'mb-1.5 block text-xs font-extrabold uppercase tracking-wide tg-muted';

@@ -219,7 +219,7 @@ export default function Layout() {
             )}
 
             <button
-              className="flex h-10 w-10 items-center justify-center rounded-full border tg-border tg-surface shadow-sm md:hidden"
+              className="flex h-11 w-11 items-center justify-center rounded-full border tg-border tg-surface shadow-sm md:hidden"
               onClick={() => setMobileOpen((v) => !v)}
               aria-label="Menu"
               aria-expanded={mobileOpen}

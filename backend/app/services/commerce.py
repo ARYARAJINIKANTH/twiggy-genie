@@ -11,7 +11,8 @@ import json
 import secrets
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy.orm import Session
+from sqlalchemy import func, or_
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.config import settings
 from app.models.models import (
@@ -201,7 +202,26 @@ def search_restaurants(
 ) -> list[dict]:
     eff_diet, eff_allergens = _effective(user, diet)
     q = (query or "").strip().lower()
-    rows = db.query(Restaurant).all()
+    # Push cheap filters to SQL and eager-load dishes in ONE extra query —
+    # previously this loaded every restaurant and lazy-loaded each menu
+    # (~120 queries; seconds of round-trips against remote Postgres).
+    # The Python loop below still applies identical semantics.
+    stmt = db.query(Restaurant).options(selectinload(Restaurant.dishes))
+    if open_only:
+        stmt = stmt.filter(Restaurant.is_open == True)  # noqa: E712
+    if cuisine:
+        stmt = stmt.filter(func.lower(Restaurant.cuisine).contains(cuisine.strip().lower(), autoescape=True))
+    if city:
+        stmt = stmt.filter(func.lower(Restaurant.city) == city.strip().lower())
+    if q:
+        stmt = stmt.filter(or_(
+            func.lower(Restaurant.name).contains(q, autoescape=True),
+            func.lower(Restaurant.cuisine).contains(q, autoescape=True),
+            func.lower(func.coalesce(Restaurant.area, "")).contains(q, autoescape=True),
+        ))
+    if min_rating is not None:
+        stmt = stmt.filter(Restaurant.rating >= float(min_rating))
+    rows = stmt.all()
     out: list[dict] = []
     for r in rows:
         if open_only and not r.is_open:
@@ -308,7 +328,34 @@ def search_dishes(
     cuisine_only_query = bool(tokens) and all(t in cuisine_words for t in tokens)
     side_phrases = ("cold drink", "coffee", "chai", "juice", "raita", "papad", "lassi",
                     "buttermilk", "coconut water", "mojito", "frappe", "latte", "smoothie", "shake")
-    q = db.query(Dish)
+    # Filter in SQL (open/cuisine/city/budget/rating/spice/name) with the
+    # restaurant joined eagerly — previously every dish in the DB was loaded
+    # and each dish lazy-loaded its restaurant. Identical safety/ETA/score
+    # logic below still runs on the narrowed set.
+    stmt = (db.query(Dish)
+            .join(Restaurant, Restaurant.id == Dish.restaurant_id)
+            .options(joinedload(Dish.restaurant)))
+    if open_only:
+        stmt = stmt.filter(Restaurant.is_open == True)  # noqa: E712
+    if cuisine:
+        stmt = stmt.filter(func.lower(Restaurant.cuisine).contains(cuisine.strip().lower(), autoescape=True))
+    if city:
+        stmt = stmt.filter(func.lower(Restaurant.city) == city.strip().lower())
+    if effective_budget is not None:
+        stmt = stmt.filter(Dish.price <= float(effective_budget))
+    if min_rating is not None:
+        stmt = stmt.filter(Dish.rating >= float(min_rating))
+    _spice_val = spice_rank(spice) if spice not in (None, "") else None
+    if _spice_val is not None:
+        stmt = stmt.filter(Dish.spice_level == _spice_val)
+    if tokens and not cuisine_only_query:
+        _conds = []
+        for _tok in tokens:
+            _conds.append(func.lower(Dish.name).contains(_tok, autoescape=True))
+            if len(_tok) > 3:
+                _conds.append(func.lower(Dish.name).contains(_tok.rstrip("s"), autoescape=True))
+        stmt = stmt.filter(or_(*_conds))
+    q = stmt
     results: list[dict] = []
     for d in q.all():
         r = d.restaurant

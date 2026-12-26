@@ -67,16 +67,14 @@ def health():
 
 @router.get("/cuisines")
 def cuisines(db: Session = Depends(get_db)):
-    rows = db.query(Restaurant.cuisine, Restaurant.city).all()
-    cuisine_counts: dict[str, int] = {}
-    cities: set[str] = set()
-    for cuisine, city in rows:
-        cuisine_counts[cuisine] = cuisine_counts.get(cuisine, 0) + 1
-        if city:
-            cities.add(city)
+    from sqlalchemy import func
+
+    cuisine_rows = (db.query(Restaurant.cuisine, func.count(Restaurant.id))
+                    .group_by(Restaurant.cuisine).order_by(Restaurant.cuisine).all())
+    city_rows = db.query(Restaurant.city).distinct().all()
     return {
-        "cuisines": [{"name": k, "restaurant_count": v} for k, v in sorted(cuisine_counts.items())],
-        "cities": sorted(cities),
+        "cuisines": [{"name": name, "restaurant_count": int(n)} for name, n in cuisine_rows],
+        "cities": sorted(c[0] for c in city_rows if c[0]),
     }
 
 

@@ -241,13 +241,14 @@ cart total, and the high-value gate re-checks server-side at placement. (3) Lite
 now refused with safe alternatives offered (never added). Post-fix runs: 40/40 with 0 violations.
 Violations are counted independently of pass/fail so partial credit is visible; results land in
 `evals/results.json`. Measured on the **official** intents against a live server with the MCP-backed Genie:
-**40/40, 0 diet/allergen/budget violations, 22.52 avg tool calls (21.68 MCP + 0.85 internal), 1135 ms avg
+**40/40, 0 diet/allergen/budget violations, 22.52 avg tool calls (21.68 MCP + 0.85 internal), 940 ms avg
 latency (including per-intent eval-token issuance), $0** (deterministic path). Every intent additionally
 re-reads `/api/orders` + `/api/cart` after the chat turn and asserts database truth (0 persisted orders, cart
 contents/total match the response) — task success is verified against stored state, not just the reply text.
 The tool-call average rose because Genie now fetches each candidate restaurant's menu through the MCP
 `get_menu` tool instead of a direct service search; menu fetches for a batch of candidates now run concurrently
-in one MCP session (`McpGateway.call_many`), which brought mean latency from 1,344 ms to 1,135 ms at identical
+in one MCP session (`McpGateway.call_many`) and SQL-filtered search queries with eager loading (no N+1),
+which brought mean latency from 1,344 ms → 1,135 ms → **940 ms** at identical
 tool counts. The HTTP transport was additionally verified with a live search → preview → YES → placed-order
 smoke (server `AGENT_MCP_TRANSPORT=http`), and `scripts/demo_walkthrough.py` replays the 15-step competition
 demo end-to-end (16/16 checks). The runner

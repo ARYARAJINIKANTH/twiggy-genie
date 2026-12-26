@@ -518,3 +518,35 @@ def test_expired_and_invalid_jwt_rejected(client, user_factory):
     fresh = _craft_token(user["id"], user["email"])
     r = client.get("/api/auth/me", headers={"Authorization": f"Bearer {fresh}"})
     assert r.status_code == 200
+
+
+def test_search_endpoints_avoid_n_plus_one(client, user_factory):
+    """Regression guard (§10): restaurant/dish search must stay O(1) in SQL
+    statements instead of loading relations row-by-row. On remote Postgres
+    every extra statement is a network round-trip (the old code issued
+    ~120+ per request)."""
+    from sqlalchemy import event
+
+    from app.core.database import engine
+    from app.services import commerce
+
+    # REST surface (public, no auth needed) with statement counting.
+    statements: list[str] = []
+
+    def _count(conn, cursor, statement, parameters, context, executemany):
+        statements.append(statement)
+
+    event.listen(engine, "before_cursor_execute", _count)
+    try:
+        statements.clear()
+        r = client.get("/api/restaurants", params={"city": "Chennai", "limit": 12})
+        assert r.status_code == 200 and r.json()["restaurants"]
+        n_restaurants = len(statements)
+        statements.clear()
+        r = client.get("/api/search", params={"q": "dosa", "limit": 5})
+        assert r.status_code == 200 and r.json()["dishes"]
+        n_search = len(statements)
+    finally:
+        event.remove(engine, "before_cursor_execute", _count)
+    assert n_restaurants <= 6, f"restaurant search issued {n_restaurants} statements (N+1 regression)"
+    assert n_search <= 6, f"dish search issued {n_search} statements (N+1 regression)"

@@ -243,7 +243,7 @@ export default function GeniePage() {
         </section>
 
         {/* ---------------- right: conversation ---------------- */}
-        <section className="card-shadow-lg flex min-h-[560px] flex-col overflow-hidden rounded-[28px] border tg-border tg-surface lg:h-[calc(100vh-180px)] lg:min-h-0">
+        <section className="card-shadow-lg order-first flex min-h-[560px] flex-col overflow-hidden rounded-[28px] border tg-border tg-surface lg:order-none lg:h-[calc(100vh-180px)] lg:min-h-0">
           <div className="texture-dots-light flex items-center gap-3 bg-[#153c32] px-5 py-4 text-white">
             <span className="float-soft flex h-10 w-10 items-center justify-center rounded-2xl bg-[#ff6b35] text-white shadow-lg">
               <Bot className="h-5 w-5" />
@@ -348,7 +348,7 @@ export default function GeniePage() {
                   key={p}
                   onClick={() => send(p)}
                   disabled={busy}
-                  className="shrink-0 rounded-full border tg-borders tg-surface px-3.5 py-1.5 text-xs font-bold tg-ink2 shadow-sm transition hover:border-[#ff6b35] hover:text-[var(--brand-dark)] active:scale-95 disabled:opacity-50"
+                  className="inline-flex min-h-[40px] shrink-0 items-center rounded-full border tg-borders tg-surface px-3.5 py-1.5 text-xs font-bold tg-ink2 shadow-sm transition hover:border-[#ff6b35] hover:text-[var(--brand-dark)] active:scale-95 disabled:opacity-50"
                 >
                   {p}
                 </button>
@@ -367,7 +367,7 @@ export default function GeniePage() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder={pending ? 'Reply YES to confirm, or ask for a change…' : 'Tell Genie what you’re craving…'}
-              className="flex-1 rounded-full border tg-borders tg-surface px-4.5 py-3 text-[15px] font-medium shadow-sm outline-none transition focus:border-[#ff6b35] focus:shadow-[0_0_0_4px_rgba(255,107,53,0.15)]"
+              className="flex-1 rounded-full border tg-borders tg-surface px-4.5 py-3 text-base font-medium sm:text-[15px] shadow-sm outline-none transition focus:border-[#ff6b35] focus:shadow-[0_0_0_4px_rgba(255,107,53,0.15)]"
               maxLength={2000}
             />
             <motion.button

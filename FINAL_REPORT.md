@@ -1,4 +1,5 @@
 # Twiggy Genie — Final Master Report
+> **Superseded** by `FINAL_UPGRADE_REPORT.md` (final-upgrade pass: cold-start resilience, query optimization, mobile fixes; 29 tests, 940ms eval latency). Kept for history.
 
 Structured per §19 of the Final Master Prompt. Statuses: **PASS** (verified with
 evidence) · **PARTIAL** (implemented, not fully verified) · **FAIL** (tested, failed) ·
