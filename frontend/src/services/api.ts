@@ -140,7 +140,9 @@ export interface ChatResponse {
   constraints: Record<string, unknown>;
 }
 
-const BASE = (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_API_URL ?? '';
+const BASE = (
+  import.meta.env.VITE_API_URL || 'https://twiggy-genie-q8uu.onrender.com'
+).replace(/\/+$/, '');
 
 const TOKEN_KEY = 'twiggy_token';
 /** Remember-me: persistent (localStorage) vs session-only (sessionStorage). */
