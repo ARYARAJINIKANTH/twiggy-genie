@@ -78,6 +78,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
 
 app.add_middleware(RateLimitMiddleware)
 origins = [o.strip() for o in settings.cors_origins.split(",") if o.strip()] or ["*"]
+print("DEBUG CORS ORIGINS:", repr(origins))
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
